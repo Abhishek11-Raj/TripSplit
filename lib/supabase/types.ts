@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       activity_log: {
@@ -456,6 +481,7 @@ export type Database = {
         Args: { p_expected_version?: number; p_id: string }
         Returns: undefined
       }
+      health_check: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_active_member: { Args: { t: string }; Returns: boolean }
       is_trip_admin: { Args: { t: string }; Returns: boolean }
       is_trip_member: { Args: { t: string }; Returns: boolean }
@@ -662,6 +688,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       expense_category: [

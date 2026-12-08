@@ -6,10 +6,17 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const at = new Date().toISOString();
   if (!url || !key) {
-    return NextResponse.json({ ok: false, error: 'missing_env', at: new Date().toISOString() }, { status: 503 });
+    console.error('[health] missing Supabase environment variables');
+    return NextResponse.json({ ok: false, at }, { status: 503 });
   }
   const sb = createClient(url, key);
-  const { error } = await sb.from('trips').select('id').limit(1);
-  return NextResponse.json({ ok: !error, at: new Date().toISOString() }, { status: error ? 503 : 200 });
+  const { data, error } = await sb.rpc('health_check');
+  if (error) {
+    console.error(`[health] health_check RPC failed: ${error.code ?? 'unknown'}`);
+    return NextResponse.json({ ok: false, at }, { status: 503 });
+  }
+  const ok = data === true;
+  return NextResponse.json({ ok, at }, { status: ok ? 200 : 503 });
 }
