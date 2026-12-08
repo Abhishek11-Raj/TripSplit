@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { anon } from './rls.test';
+import { anon, hasSupabaseEnv } from './helpers/supabase';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const suite = url && key ? describe : describe.skip;
+const suite = hasSupabaseEnv ? describe : describe.skip;
 
 suite('expense RPC rules', () => {
   let a: Awaited<ReturnType<typeof anon>>;

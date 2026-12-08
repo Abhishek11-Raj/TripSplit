@@ -1,16 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { createClient } from '@supabase/supabase-js';
+import { anon, hasSupabaseEnv, rawClient } from './helpers/supabase';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const suite = url && key ? describe : describe.skip;
+const suite = hasSupabaseEnv ? describe : describe.skip;
 
-async function anon() {
-  const c = createClient(url!, key!, { auth: { persistSession: false } });
-  const { error } = await c.auth.signInAnonymously();
-  if (error) throw error;
-  return c;
-}
+// Test trips are isolated by this prefix. There is no delete_trip RPC, so the
+// audit runner removes these rows with the admin CLI after the suite finishes.
+const AUDIT_PREFIX = 'E5 security audit';
 
 suite('budget RPC and RLS rules', () => {
   let admin: Awaited<ReturnType<typeof anon>>;
@@ -24,7 +19,7 @@ suite('budget RPC and RLS rules', () => {
     stranger = await anon();
 
     const t = await admin.rpc('create_trip', {
-      p_name: 'Budget test',
+      p_name: `${AUDIT_PREFIX} open`,
       p_origin: 'A',
       p_destination: 'B',
       p_start: '2026-12-01',
@@ -70,10 +65,21 @@ suite('budget RPC and RLS rules', () => {
     expect(r.data).toEqual([]);
   });
 
-  it('has no anonymous table access', async () => {
-    const anonClient = createClient(url!, key!, { auth: { persistSession: false } });
-    const r = await anonClient.from('budgets').select('*').eq('trip_id', tripId);
-    expect(r.error).not.toBeNull();
+  it('does not let a stranger modify the budget', async () => {
+    const write = await stranger.rpc('set_budget', { p_trip: tripId, p_category: 'food', p_amount: 1 });
+    expect(write.error?.message).toContain('FORBIDDEN');
+
+    const row = await admin.from('budgets').select('amount_minor').eq('trip_id', tripId).eq('category', 'food').single();
+    expect(row.data!.amount_minor).toBe(650000);
+  });
+
+  it('has no anonymous table read or write access', async () => {
+    const anonClient = rawClient();
+    const read = await anonClient.from('budgets').select('*').eq('trip_id', tripId);
+    expect(read.error).not.toBeNull();
+
+    const write = await anonClient.from('budgets').insert({ trip_id: tripId, category: 'stay', amount_minor: 1 });
+    expect(write.error).not.toBeNull();
   });
 
   it('rejects direct inserts, updates, and deletes even from an admin', async () => {
@@ -94,7 +100,7 @@ suite('budget RPC and RLS rules', () => {
 
   it('cannot modify budgets on a closed trip', async () => {
     const created = await admin.rpc('create_trip', {
-      p_name: 'Closed budget test',
+      p_name: `${AUDIT_PREFIX} closed`,
       p_origin: 'A',
       p_destination: 'B',
       p_start: '2026-12-01',

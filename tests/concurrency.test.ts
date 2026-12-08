@@ -1,10 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { anon } from './rls.test';
+import { anon, hasSupabaseEnv } from './helpers/supabase';
 import { splitEqual } from '@/lib/finance';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const suite = url && key ? describe : describe.skip;
+const suite = hasSupabaseEnv ? describe : describe.skip;
 
 // Keep the fixture in the future relative to the run so a member joining now
 // is eligible for the seeded expense dates.

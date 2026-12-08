@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { anon } from './rls.test';
+import { anon, hasSupabaseEnv } from './helpers/supabase';
 import { computeBalances, splitEqual } from '@/lib/finance';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const suite = url && key ? describe : describe.skip;
+const suite = hasSupabaseEnv ? describe : describe.skip;
 
 suite('trip_balances SQL view cross-check', () => {
   it('matches computeBalances for paid and consumed', async () => {

@@ -1,16 +1,7 @@
-import { createClient } from '@supabase/supabase-js';
 import { describe, it, expect, beforeAll } from 'vitest';
+import { anon, hasSupabaseEnv } from './helpers/supabase';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const suite = url && key ? describe : describe.skip;
-
-export async function anon() {
-  const c = createClient(url!, key!, { auth: { persistSession: false } });
-  const { error } = await c.auth.signInAnonymously();
-  if (error) throw error;
-  return c;
-}
+const suite = hasSupabaseEnv ? describe : describe.skip;
 
 suite('RLS and member rules', () => {
   let a: Awaited<ReturnType<typeof anon>>;
