@@ -8,7 +8,9 @@ import {
   insertStop,
   patchStop,
   rebalance,
+  rebaseEdit,
   restoreStop,
+  saveStopEdit,
   setMode,
   type StopRow,
 } from '@/lib/api/stops';
@@ -132,6 +134,35 @@ export function useSetMode(tripId: string) {
       const prev = qc.getQueryData<StopRow[]>(qk.stops(tripId));
       qc.setQueryData<StopRow[]>(qk.stops(tripId), (old) =>
         (old ?? []).map((s) => (s.id === stopId ? { ...s, mode_to_next: mode } : s))
+      );
+      return { prev };
+    },
+    onError: (e, _v, ctx) => {
+      qc.setQueryData(qk.stops(tripId), ctx?.prev);
+      toast.error(friendlyError(e));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.stops(tripId) }),
+  });
+}
+
+export function useSetStopCoords(tripId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, version, lat, lng }: { id: string; version: number; lat: number; lng: number }) => {
+      try {
+        return await saveStopEdit(id, version, { lat, lng });
+      } catch (e) {
+        if ((e as { message?: string })?.message === 'VERSION_CONFLICT') {
+          return await rebaseEdit(id, { lat, lng });
+        }
+        throw e;
+      }
+    },
+    onMutate: async ({ id, lat, lng }) => {
+      await qc.cancelQueries({ queryKey: qk.stops(tripId) });
+      const prev = qc.getQueryData<StopRow[]>(qk.stops(tripId));
+      qc.setQueryData<StopRow[]>(qk.stops(tripId), (old) =>
+        (old ?? []).map((s) => (s.id === id ? { ...s, lat, lng } : s))
       );
       return { prev };
     },

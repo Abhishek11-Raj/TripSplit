@@ -20,12 +20,17 @@ import {
   ChevronDown,
   Footprints,
   GripVertical,
+  List,
+  Loader2,
+  Map as MapIcon,
+  MapPin,
   MoreVertical,
   Plane,
   Plus,
   RefreshCw,
   TrainFront,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -37,10 +42,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useTripContext } from '@/components/shared/trip-context';
-import { useDeleteStop, useMoveStop, useSetMode, useStops } from '@/lib/hooks/useStops';
+import { useDeleteStop, useMoveStop, useSetMode, useSetStopCoords, useStops } from '@/lib/hooks/useStops';
 import { ModeSheet } from '@/components/route/mode-sheet';
 import { StopSheet } from '@/components/route/stop-sheet';
+import { RouteMapView } from '@/components/route/route-map-view';
+import type { MapStop } from '@/components/route/route-map';
 import { MODES, sortStops, stopWarnings, type TravelMode } from '@/lib/route';
+import { estimateBetween, geocode, isValidCoord, type LatLng } from '@/lib/route/geo';
 import { dayNumber, tripDate } from '@/lib/finance';
 import { formatDateTime } from '@/lib/format';
 import { friendlyError } from '@/lib/api/errors';
@@ -68,6 +76,19 @@ function formatStay(min: number | null): string | null {
   return `${m} m`;
 }
 
+function coordsOf(stop: StopRow): LatLng | null {
+  if (stop.lat == null || stop.lng == null) return null;
+  const coord = { lat: stop.lat, lng: stop.lng };
+  return isValidCoord(coord) ? coord : null;
+}
+
+function formatEstimateTime(minutes: number): string {
+  if (minutes < 60) return `${Math.max(1, Math.round(minutes))} m`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${m} m` : `${h} h`;
+}
+
 function SortableStopCard({
   stop,
   index,
@@ -76,10 +97,13 @@ function SortableStopCard({
   tripTz,
   warnings,
   readOnly,
+  hasCoords,
+  geocoding,
   onEdit,
   onMoveUp,
   onMoveDown,
   onDelete,
+  onFindOnMap,
 }: {
   stop: StopRow;
   index: number;
@@ -88,10 +112,13 @@ function SortableStopCard({
   tripTz: string;
   warnings: string[];
   readOnly: boolean;
+  hasCoords: boolean;
+  geocoding: boolean;
   onEdit: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: () => void;
+  onFindOnMap: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: stop.id,
@@ -157,6 +184,18 @@ function SortableStopCard({
               ))}
             </div>
           )}
+
+          {!readOnly && !hasCoords && (
+            <button
+              type="button"
+              onClick={onFindOnMap}
+              disabled={geocoding}
+              className="mt-2 inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft disabled:opacity-60"
+            >
+              {geocoding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
+              {geocoding ? 'Finding…' : 'Find on map'}
+            </button>
+          )}
         </div>
 
         {!readOnly && (
@@ -195,6 +234,7 @@ export default function RoutePage() {
   const { data: stops, isLoading, isError, error, refetch } = useStops(trip.id);
   const moveStop = useMoveStop(trip.id);
   const setModeMut = useSetMode(trip.id);
+  const setCoordsMut = useSetStopCoords(trip.id);
   const deleteStopMut = useDeleteStop(trip.id);
 
   const readOnly = isClosed || !isActive;
@@ -203,10 +243,20 @@ export default function RoutePage() {
   const [stopSheetOpen, setStopSheetOpen] = useState(false);
   const [afterId, setAfterId] = useState<string | null>(null);
   const [editingStop, setEditingStop] = useState<StopRow | null>(null);
+  const [view, setView] = useState<'list' | 'map'>('list');
+  const [geocodingId, setGeocodingId] = useState<string | null>(null);
 
   const sorted = useMemo(() => sortStops(stops ?? []), [stops]);
   const warningsMap = useMemo(
     () => stopWarnings(sorted.map((s) => ({ id: s.id, arriveAt: s.arrive_at, departAt: s.depart_at }))),
+    [sorted]
+  );
+  const mapStops = useMemo<MapStop[]>(
+    () =>
+      sorted.flatMap((s) => {
+        const coord = coordsOf(s);
+        return coord ? [{ id: s.id, name: s.name, lat: coord.lat, lng: coord.lng, mode: s.mode_to_next }] : [];
+      }),
     [sorted]
   );
 
@@ -221,6 +271,24 @@ export default function RoutePage() {
     if (!over || active.id === over.id) return;
     const to = sorted.findIndex((s) => s.id === over.id);
     if (to >= 0) moveStop.mutate({ id: String(active.id), toIndex: to });
+  }
+
+  async function handleFindOnMap(stop: StopRow) {
+    if (geocodingId) return;
+    setGeocodingId(stop.id);
+    try {
+      const coord = await geocode(stop.name);
+      if (!coord) {
+        toast.error('We could not find that place on the map. Try a more specific name.');
+        return;
+      }
+      await setCoordsMut.mutateAsync({ id: stop.id, version: stop.version, lat: coord.lat, lng: coord.lng });
+      toast.success(`${stop.name} added to the map`);
+    } catch {
+      // useSetStopCoords surfaces the storage error in a toast.
+    } finally {
+      setGeocodingId(null);
+    }
   }
 
   if (isLoading) {
@@ -246,12 +314,71 @@ export default function RoutePage() {
 
   return (
     <div className="space-y-3">
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Route view"
+          className="inline-flex rounded-full border border-border bg-surface p-0.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'list'}
+            onClick={() => setView('list')}
+            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+              view === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <List className="h-3.5 w-3.5" />
+            List
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'map'}
+            onClick={() => setView('map')}
+            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+              view === 'map' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <MapIcon className="h-3.5 w-3.5" />
+            Map
+          </button>
+        </div>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {mapStops.length} of {sorted.length} on map
+        </span>
+      </div>
+
+      {view === 'map' && (
+        <div className="space-y-2">
+          <RouteMapView stops={mapStops} />
+          <p className="text-[11px] text-muted-foreground">
+            Map data © OpenStreetMap contributors. Line colour shows the travel mode. Travel times and distances are
+            rough estimates, not live navigation directions.
+          </p>
+          {mapStops.length < sorted.length && (
+            <p className="text-xs text-muted-foreground">
+              {sorted.length - mapStops.length} stop{sorted.length - mapStops.length === 1 ? '' : 's'} without
+              coordinates {sorted.length - mapStops.length === 1 ? 'is' : 'are'} skipped. Switch to List and use
+              &ldquo;Find on map&rdquo;.
+            </p>
+          )}
+        </div>
+      )}
+
+      {view === 'list' && (
+        <>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={sorted.map((s) => s.id)} strategy={verticalListSortingStrategy}>
           {sorted.map((stop, idx) => {
             const next = sorted[idx + 1];
             const modeMeta = stop.mode_to_next ? MODES.find((m) => m.id === stop.mode_to_next) : null;
             const ModeIcon = stop.mode_to_next ? MODE_ICONS[stop.mode_to_next] : null;
+            const fromCoord = coordsOf(stop);
+            const toCoord = next ? coordsOf(next) : null;
+            const legEstimate =
+              fromCoord && toCoord ? estimateBetween(fromCoord, toCoord, stop.mode_to_next ?? 'car') : null;
 
             return (
               <div key={stop.id} className="space-y-1">
@@ -263,6 +390,8 @@ export default function RoutePage() {
                   tripTz={trip.timezone}
                   warnings={warningsMap.get(stop.id) ?? []}
                   readOnly={readOnly}
+                  hasCoords={Boolean(fromCoord)}
+                  geocoding={geocodingId === stop.id}
                   onEdit={() => {
                     setEditingStop(stop);
                     setAfterId(null);
@@ -271,6 +400,7 @@ export default function RoutePage() {
                   onMoveUp={() => moveStop.mutate({ id: stop.id, toIndex: idx - 1 })}
                   onMoveDown={() => moveStop.mutate({ id: stop.id, toIndex: idx + 1 })}
                   onDelete={() => deleteStopMut.mutate(stop.id)}
+                  onFindOnMap={() => handleFindOnMap(stop)}
                 />
 
                 {next && (
@@ -309,6 +439,12 @@ export default function RoutePage() {
                           Add stop here
                         </button>
                       )}
+
+                      {legEstimate && (
+                        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                          ≈ {formatEstimateTime(legEstimate.minutes)} · {legEstimate.km} km (estimate)
+                        </span>
+                      )}
                     </div>
 
                     {sorted.length === 2 && idx === 0 && !readOnly && (
@@ -338,6 +474,8 @@ export default function RoutePage() {
           <Plus className="h-4 w-4" />
           Add a stop at the end
         </Button>
+      )}
+        </>
       )}
 
       <ModeSheet

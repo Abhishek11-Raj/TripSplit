@@ -10,6 +10,7 @@ Core:
 - Trips with name, origin, destination, dates, timezone, and base currency; invite by link or 8-character code (`XXXX-XXXX`); admin and member roles
 - Join mid-trip (join time recorded); mark people as left from a given time; guests without accounts that can be claimed later
 - Multi-stop route with any number of stops; add, edit, soft-delete with Undo, drag to reorder, insert between two stops; six travel modes per leg (`mode_to_next`); arrival, departure, stay, and notes per stop
+- Optional route map with numbered stops, mode-coloured legs, per-leg travel estimates, and an explicit “Find on map” geocoding action
 - Expenses with category, date, payer, and split among chosen people; equal and exact splits; fixed/pre-booked costs; largest-remainder rounding
 - Live balances, ledger drill-down per person, and a settlement plan with the minimum number of payments
 - Closing a trip makes it read-only at the database level and shows total, per-person spend, category chart, day chart, paid vs consumed table, and settlement
@@ -17,7 +18,7 @@ Core:
 
 ## Tech stack
 
-Next.js (App Router), React, TypeScript (strict), Tailwind CSS, shadcn/ui, TanStack Query, Zod, Recharts, dnd-kit, fractional-indexing, Supabase (Postgres, RLS, Realtime, anonymous auth), Vitest, fast-check.
+Next.js (App Router), React, TypeScript (strict), Tailwind CSS, shadcn/ui, TanStack Query, Zod, Recharts, dnd-kit, fractional-indexing, Leaflet + React Leaflet + OpenStreetMap, Supabase (Postgres, RLS, Realtime, anonymous auth), Vitest, fast-check.
 
 ## Setup
 
@@ -31,6 +32,16 @@ Next.js (App Router), React, TypeScript (strict), Tailwind CSS, shadcn/ui, TanSt
 
 - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public by design, protected by RLS)
 - `GEMINI_API_KEY`, `CRON_SECRET` (server-only, optional)
+
+## Route map and travel estimates
+
+The Route tab has a List / Map toggle. The map is loaded through a client-only dynamic import with SSR disabled, so the route editor and stop list keep working even if the map chunk, Leaflet, or the tile server is unavailable. Numbered markers follow stop order, legs are coloured by travel mode, and the view fits all stops that have coordinates. Stops without coordinates are skipped.
+
+Map tiles and attribution are provided by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The map is optional and needs no API key.
+
+“Find on map” is an explicit action: stop names are never geocoded while typing. Nominatim requests are serialised at most one per second, time out after six seconds, and handle missing results, rate limits, or offline errors by showing a toast while the app carries on. Successful coordinates are saved on the existing stop row (shared by the whole group) and reused, so each place is looked up only once; saves keep the stop version check and rebase on a concurrent edit.
+
+Travel distances and times are rough estimates only: straight-line Haversine distance multiplied by a per-mode detour factor, with a fixed speed and overhead per mode. They are clearly labelled as estimates, are never used in expense, balance, or settlement calculations, and are not live navigation directions.
 
 ## How the late-joiner and early-leaver rule works
 
