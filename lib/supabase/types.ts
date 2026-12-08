@@ -81,6 +81,33 @@ export type Database = {
           },
         ]
       }
+      budgets: {
+        Row: {
+          amount_minor: number
+          category: Database["public"]["Enums"]["expense_category"]
+          trip_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          category: Database["public"]["Enums"]["expense_category"]
+          trip_id: string
+        }
+        Update: {
+          amount_minor?: number
+          category?: Database["public"]["Enums"]["expense_category"]
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budgets_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expense_splits: {
         Row: {
           amount_minor: number
@@ -504,6 +531,14 @@ export type Database = {
       restore_expense: { Args: { p_id: string }; Returns: undefined }
       rotate_join_code: { Args: { p_trip: string }; Returns: string }
       seed_demo_trip: { Args: { p_display_name?: string }; Returns: string }
+      set_budget: {
+        Args: {
+          p_amount: number
+          p_category: Database["public"]["Enums"]["expense_category"]
+          p_trip: string
+        }
+        Returns: undefined
+      }
       set_member_joined: {
         Args: { p_joined_at: string; p_member: string }
         Returns: undefined

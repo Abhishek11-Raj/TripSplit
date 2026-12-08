@@ -64,6 +64,11 @@ export function describeActivity(
       return `${actor} deleted ${title}`.trim();
     case 'expense.restored':
       return `${actor} restored ${title}`.trim();
+    case 'budget.set': {
+      const category = typeof meta.category === 'string' ? meta.category : 'category';
+      const label = category.charAt(0).toUpperCase() + category.slice(1);
+      return `${actor} set the ${label} budget${amt ? ' to ' + amt : ''}`;
+    }
     default:
       return `${actor} performed ${row.action}`;
   }

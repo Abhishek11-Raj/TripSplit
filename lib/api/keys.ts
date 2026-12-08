@@ -5,4 +5,5 @@ export const qk = {
   stops: (id: string) => ['stops', id] as const,
   expenses: (id: string) => ['expenses', id] as const,
   activity: (id: string) => ['activity', id] as const,
+  budgets: (id: string) => ['budgets', id] as const,
 };

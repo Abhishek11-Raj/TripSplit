@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { BudgetOverview } from '@/components/budget/budget-overview';
 import { useTripContext } from '@/components/shared/trip-context';
 import { useExpenses } from '@/lib/hooks/useExpenses';
 import { toLite } from '@/lib/api/expenses';
@@ -175,6 +176,7 @@ export default function SummaryPage() {
       <nav aria-label="Summary sections" className="flex gap-1.5 overflow-x-auto pb-1">
         {[
           { id: 'overview', label: 'Overview' },
+          { id: 'budgets', label: 'Budgets' },
           { id: 'categories', label: 'Categories' },
           { id: 'days', label: 'Days' },
           { id: 'paid-vs-used', label: 'Paid vs used' },
@@ -205,6 +207,8 @@ export default function SummaryPage() {
           {summary.count === 1 ? 'expense' : 'expenses'}
         </p>
       </section>
+
+      <BudgetOverview trip={trip} expenses={expenses ?? []} isAdmin={isAdmin} isClosed={isClosed} />
 
       {summary.count === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted-foreground">

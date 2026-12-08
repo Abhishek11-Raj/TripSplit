@@ -14,6 +14,7 @@ const MESSAGES: Record<string, string> = {
   SPLIT_SUM_MISMATCH: 'Split amounts must add up to the expense total.',
   UNEVEN_EQUAL_SPLIT: 'Equal split amounts must be within one minor unit of each other.',
   INVALID_MEMBER: 'One or more selected people are not members of this trip.',
+  INVALID_BUDGET: 'Enter a budget of zero or more.',
   MIN_TWO_STOPS: 'A trip needs at least a start and an end.',
   NOT_FOUND: 'That item no longer exists.',
   INVALID_UPI: 'Please enter a valid UPI ID (for example name@upi).',

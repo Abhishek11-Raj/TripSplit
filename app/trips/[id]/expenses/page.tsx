@@ -10,7 +10,7 @@ import { useDeleteExpense, useExpenses } from '@/lib/hooks/useExpenses';
 import { ExpenseSheet } from '@/components/expense/expense-sheet';
 import { ExpenseDetailSheet } from '@/components/expense/expense-detail-sheet';
 import { CATEGORIES, CATEGORY_META } from '@/lib/categories';
-import { dayNumber, formatMinor, type Category } from '@/lib/finance';
+import { buildSpendingPace, dayNumber, formatMinor, tripDate, type Category } from '@/lib/finance';
 import { formatDayHeader } from '@/lib/format';
 import { friendlyError } from '@/lib/api/errors';
 import type { ExpenseRow } from '@/lib/api/expenses';
@@ -30,6 +30,32 @@ export default function ExpensesPage() {
   const [detail, setDetail] = useState<ExpenseRow | null>(null);
 
   const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m.display_name])), [members]);
+
+  const pace = useMemo(() => {
+    if (!expenses) return null;
+    return buildSpendingPace({
+      expenses: expenses.map((e) => ({
+        amountMinor: e.amount_minor,
+        date: e.expense_date,
+        deletedAt: e.deleted_at,
+      })),
+      startDate: trip.start_date,
+      endDate: trip.end_date,
+      today: tripDate(new Date().toISOString(), trip.timezone),
+    });
+  }, [expenses, trip.start_date, trip.end_date, trip.timezone]);
+
+  const paceLabel = useMemo(() => {
+    if (!pace) return '';
+    if (pace.phase === 'before') {
+      const days = pace.daysUntilStart;
+      return days === 1 ? 'Trip starts tomorrow' : `Trip starts in ${days} days`;
+    }
+    if (pace.phase === 'after') {
+      return `Trip ended · ${formatMinor(pace.perDayMinor, trip.currency)} per day across ${pace.totalDays} days`;
+    }
+    return `Day ${pace.day} of ${pace.totalDays}: ${formatMinor(pace.perDayMinor, trip.currency)} per day so far`;
+  }, [pace, trip.currency]);
 
   const grouped = useMemo(() => {
     if (!expenses) return [];
@@ -110,6 +136,15 @@ export default function ExpensesPage() {
           ))}
         </div>
       </div>
+
+      {!isLoading && !isError && pace && (
+        <div className="rounded-xl border border-border bg-surface px-3.5 py-3 shadow-xs">
+          <p className="text-sm font-semibold text-foreground">{paceLabel}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+            {formatMinor(pace.totalMinor, trip.currency)} recorded
+          </p>
+        </div>
+      )}
 
       {/* States */}
       {isLoading && (

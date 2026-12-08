@@ -13,10 +13,11 @@
 - [x] **Phase 6:** `useTripRealtime` (cache patching + debounced expense refetch + presence + 8s polling fallback), offline banner, Activity feed sheet, `tests/concurrency.test.ts`.
 - [x] **Phase 7:** Migration `0007_seed.sql`, Try demo trip & Reset demo wiring, `README.md`, `.github/workflows/keepalive.yml`, `.github/workflows/ci.yml`.
 - [x] **Extra E7 (CSV export):** Summary **Export CSV** action with a pure builder that emits one row per active expense, the exact recorded per-member shares, exact minor-unit formatting, RFC 4180 escaping, Unicode support, and a browser Blob download; covered by `tests/export/expenses-csv.test.ts`.
+- [x] **Extra E5 (budgets and pace):** Migration `0009_budgets.sql` (RLS read for trip members, admin-only `set_budget`), pure `buildBudgetOverview` and `buildSpendingPace`, Summary budget-vs-actual card with inline admin editing, Expenses pace line, and `tests/finance/budget.test.ts` plus `tests/budgets.rpc.test.ts`.
 
 ## Pending / Manual Configuration Steps
 
-1. **Supabase project:** Create/link a Supabase project, enable **Allow anonymous sign-ins**, and run `npm run db:push` to apply `0001`–`0007` migrations.
+1. **Supabase project:** Create/link a Supabase project, enable **Allow anonymous sign-ins**, and run `npm run db:push` to apply `0001`–`0009` migrations.
 2. **Environment variables:** Copy `.env.example` to `.env.local` with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and add the same variables in Vercel.
-3. **Integration tests:** Run `npm test` with `.env.local` loaded to execute `rls.test.ts`, `expenses.rpc.test.ts`, `balances.crosscheck.test.ts`, and `concurrency.test.ts` against the live Supabase project.
+3. **Integration tests:** Run `npm test` with `.env.local` loaded to execute `rls.test.ts`, `expenses.rpc.test.ts`, `balances.crosscheck.test.ts`, `concurrency.test.ts`, and `budgets.rpc.test.ts` against the live Supabase project.
 4. **Deployment:** Push to GitHub, deploy on Vercel, and update `.github/workflows/keepalive.yml` with the production URL.

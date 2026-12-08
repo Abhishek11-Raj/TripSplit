@@ -16,6 +16,7 @@ Core:
 - Closing a trip makes it read-only at the database level and shows total, per-person spend, category chart, day chart, paid vs consumed table, and settlement
 - Real-time sync via Supabase Realtime (with 8s polling fallback) and optimistic concurrency conflict handling
 - CSV export from the Summary: one row per active expense with the exact recorded per-member shares, integer minor-unit formatting, RFC 4180 escaping, Unicode support, and a local Blob download
+- Per-category budgets on the Summary with budget-vs-actual bars, remaining or over-budget status, admin inline editing, and a spending-pace line on Expenses
 
 ## Tech stack
 
@@ -25,7 +26,7 @@ Next.js (App Router), React, TypeScript (strict), Tailwind CSS, shadcn/ui, TanSt
 
 1. `npm install`
 2. Create a Supabase project, enable anonymous sign-ins, and link it with `npx supabase link`
-3. `npm run db:push` to apply `supabase/migrations` (`0001_schema` through `0007_seed`)
+3. `npm run db:push` to apply `supabase/migrations` (`0001_schema` through `0009_budgets`)
 4. Copy `.env.example` to `.env.local` and fill `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 5. `npm run dev`; run tests with `npm test`
 
@@ -58,17 +59,23 @@ Balance = amount paid minus amount consumed. The payer's own share is part of co
 
 The Summary has an **Export CSV** action for both open previews and closed trips. It downloads `TripSplit-<trip-name>.csv` entirely in the browser: one row per active (non-deleted) expense, with date, day number, title, category, total amount, payer, and one column per trip member containing the exact recorded `expense_splits` amount. Shares are never recalculated, so a recorded zero share stays `0.00` and a member without a split row for that expense is left blank. Minor units become major units with integer/string arithmetic, respecting the trip currency's decimal precision (for example JPY has no decimals). Fields containing commas, double quotes, or newlines are quoted per RFC 4180, and Unicode names and titles are preserved. No data leaves the device.
 
+## Budgets and spending pace
+
+The Summary has a **Budget vs actual** section. Each category with spending or a budget shows the actual total from active expenses, the budget, the remaining or over-budget amount, and a percentage. Categories over 80% are marked near the limit; categories without a budget still show their actual spend. Trip admins can add or edit a category budget inline, including before any spending is recorded. Budgets are stored per trip and category, can never be negative, and cannot change on a closed trip. All amounts are integer minor units; only the displayed percentage is approximate.
+
+The Expenses tab shows a compact pace line built from the trip dates and today in the trip timezone: before the trip it counts down, during the trip it shows the current day and average spend per elapsed trip day, and after the trip it shows the average per day across the whole trip. Soft-deleted expenses are excluded. Pace is informational only and never changes balances or settlements.
+
 ## Concurrency and real-time
 
 Expense saves are atomic database functions with client-generated UUIDs, so retries cannot duplicate. Edits carry a `version` and a row lock (`FOR UPDATE`), and a stale edit gets `VERSION_CONFLICT`. Stops use fractional-index keys (`COLLATE "C"`), so inserts and reorders touch one row each. Realtime patches the cache; if the socket drops, the app polls every 8 seconds.
 
 ## Security
 
-Row Level Security is enabled on every table. Writes to `trips`, `members`, `expenses`, and `expense_splits` go exclusively through `security definer` RPC functions granted only to `authenticated`. A closed trip is read-only at the database level. No secrets are stored in the repository.
+Row Level Security is enabled on every table. Writes to `trips`, `members`, `expenses`, `expense_splits`, and per-category `budgets` go exclusively through `security definer` RPC functions granted only to `authenticated`. A closed trip is read-only at the database level. No secrets are stored in the repository.
 
 ## Testing
 
-`npm test` runs the finance, route, and form-logic unit and property tests (Vitest + fast-check). Integration tests (`rls.test.ts`, `expenses.rpc.test.ts`, `balances.crosscheck.test.ts`, `concurrency.test.ts`) self-skip when Supabase env vars are not set and run against a live project when configured.
+`npm test` runs the finance, route, and form-logic unit and property tests (Vitest + fast-check). Integration tests (`rls.test.ts`, `expenses.rpc.test.ts`, `balances.crosscheck.test.ts`, `concurrency.test.ts`, `budgets.rpc.test.ts`) self-skip when Supabase env vars are not set and run against a live project when configured.
 
 ## Demo trip numbers
 
