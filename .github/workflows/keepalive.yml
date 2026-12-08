@@ -7,4 +7,4 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS https://YOUR-APP.vercel.app/api/health
+      - run: curl -fsS https://tripsplit-git-main-vartmans-projects.vercel.app/api/health
