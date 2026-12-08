@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+:root {
+  --background: #F7F7FB;
+  --foreground: #14142B;
+  --surface: #FFFFFF;
+  --primary: #1B1464;
+  --primary-foreground: #FFFFFF;
+  --primary-soft: #EEF0FF;
+  --accent: #FF8A2B;
+  --accent-foreground: #14142B;
+  --positive: #0F7B4A;
+  --negative: #C5221F;
+  --muted: #ECECF4;
+  --muted-foreground: #5E5E7A;
+  --border: #E2E2EE;
+  --ring: #1B1464;
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-sans-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans-jakarta), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes ts-fresh-fade {
+  0% { background-color: #EEF0FF; }
+  100% { background-color: transparent; }
+}
+
+[data-fresh="true"] {
+  animation: ts-fresh-fade 1.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-fresh="true"] {
+    animation: none;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.ts-pin span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: #1B1464;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(20, 20, 43, 0.25);
+}

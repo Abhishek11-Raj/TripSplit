@@ -1,0 +1,68 @@
+# TripSplit
+
+Plan a multi-stop group trip, track shared expenses, and settle up fairly, with people who join late or leave early.
+
+One tap on **Try demo trip** opens a prefilled Rajasthan trip that reproduces the golden scenario.
+
+## Features
+
+Core:
+- Trips with name, origin, destination, dates, timezone, and base currency; invite by link or 8-character code (`XXXX-XXXX`); admin and member roles
+- Join mid-trip (join time recorded); mark people as left from a given time; guests without accounts that can be claimed later
+- Multi-stop route with any number of stops; add, edit, soft-delete with Undo, drag to reorder, insert between two stops; six travel modes per leg (`mode_to_next`); arrival, departure, stay, and notes per stop
+- Expenses with category, date, payer, and split among chosen people; equal and exact splits; fixed/pre-booked costs; largest-remainder rounding
+- Live balances, ledger drill-down per person, and a settlement plan with the minimum number of payments
+- Closing a trip makes it read-only at the database level and shows total, per-person spend, category chart, day chart, paid vs consumed table, and settlement
+- Real-time sync via Supabase Realtime (with 8s polling fallback) and optimistic concurrency conflict handling
+
+## Tech stack
+
+Next.js (App Router), React, TypeScript (strict), Tailwind CSS, shadcn/ui, TanStack Query, Zod, Recharts, dnd-kit, fractional-indexing, Supabase (Postgres, RLS, Realtime, anonymous auth), Vitest, fast-check.
+
+## Setup
+
+1. `npm install`
+2. Create a Supabase project, enable anonymous sign-ins, and link it with `npx supabase link`
+3. `npm run db:push` to apply `supabase/migrations` (`0001_schema` through `0007_seed`)
+4. Copy `.env.example` to `.env.local` and fill `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+5. `npm run dev`; run tests with `npm test`
+
+## Environment variables
+
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public by design, protected by RLS)
+- `GEMINI_API_KEY`, `CRON_SECRET` (server-only, optional)
+
+## How the late-joiner and early-leaver rule works
+
+Every person has a join time (`joined_at`) and an optional leave time (`left_at`). For an expense dated `D` in the trip timezone, a person is eligible if they joined on or before the later of `D` and the trip start date (`pre-trip grace`), and they have not left before `D`. So a person who joins on Day 4 is not charged for Day 1 and 2 expenses, someone who leaves on Day 5 is still charged for Day 5 but not Day 6, and anyone who joined before the trip started is charged for pre-trip bookings. The Add Expense sheet pre-selects only eligible people and locks the rest. An admin can include an ineligible person explicitly, which is stored (`override = true`) and flagged. The server re-checks every save in `create_expense` / `update_expense`, so the rule cannot be bypassed from the client. Shares are snapshotted per expense, so later joins or leaves never change past expenses.
+
+## How rounding and settlement work
+
+Money is stored as integer minor units (`bigint` paise/cents). Equal splits use the largest-remainder method: everyone gets the floor of their share and the leftover units go to the people with the largest remainders, with ties rotated by an FNV-1a hash of the expense `id` so one person does not always absorb the extra paisa. A deferred database trigger (`assert_split_sum`) rejects any expense whose shares do not add up exactly to the total.
+
+Balance = amount paid minus amount consumed. The payer's own share is part of consumed, so nobody owes themselves. Settlement is computed from net balances, so circular debts cancel automatically. For up to 14 people the app finds the minimum number of payments with a subset DP over zero-sum groups; above that it uses the greedy largest-creditor-versus-largest-debtor method (at most `n - 1` payments). All of this is deterministic TypeScript with unit and property tests. No AI is involved in any money calculation.
+
+## Concurrency and real-time
+
+Expense saves are atomic database functions with client-generated UUIDs, so retries cannot duplicate. Edits carry a `version` and a row lock (`FOR UPDATE`), and a stale edit gets `VERSION_CONFLICT`. Stops use fractional-index keys (`COLLATE "C"`), so inserts and reorders touch one row each. Realtime patches the cache; if the socket drops, the app polls every 8 seconds.
+
+## Security
+
+Row Level Security is enabled on every table. Writes to `trips`, `members`, `expenses`, and `expense_splits` go exclusively through `security definer` RPC functions granted only to `authenticated`. A closed trip is read-only at the database level. No secrets are stored in the repository.
+
+## Testing
+
+`npm test` runs the finance, route, and form-logic unit and property tests (Vitest + fast-check). Integration tests (`rls.test.ts`, `expenses.rpc.test.ts`, `balances.crosscheck.test.ts`, `concurrency.test.ts`) self-skip when Supabase env vars are not set and run against a live project when configured.
+
+## Demo trip numbers
+
+Total ₹12,600.00. Aman +₹4,900.00; Riya −₹1,700.00; Karan −₹2,900.00; Neha −₹300.00. Settlement: Karan pays Aman ₹2,900.00; Riya pays Aman ₹1,700.00; Neha pays Aman ₹300.00.
+
+## Declarations
+
+Boilerplate: `create-next-app`, `shadcn/ui` component patterns. Open-source libraries are listed in `package.json`.
+
+## Known limitations
+
+- Rejoining after leaving does not remove the gap in between; expenses entered later include the person unless unticked
+- Anonymous accounts are tied to a browser; admins can unlink and people can claim their name again via the invite link
