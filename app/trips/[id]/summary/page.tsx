@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Copy, LockOpen, RefreshCw, Table } from 'lucide-react';
+import { ArrowRight, Copy, Download, LockOpen, RefreshCw, Table } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,9 +21,15 @@ import { toLite } from '@/lib/api/expenses';
 import { reopenTrip } from '@/lib/api/trips';
 import { friendlyError } from '@/lib/api/errors';
 import { qk } from '@/lib/api/keys';
-import { CATEGORY_META } from '@/lib/categories';
-import { buildSummary, formatMinor } from '@/lib/finance';
+import { CATEGORIES, CATEGORY_META } from '@/lib/categories';
+import { buildSummary, formatMinor, type Category } from '@/lib/finance';
 import { formatShortDate } from '@/lib/format';
+import { buildExpensesCsv, csvFilename } from '@/lib/export/expenses-csv';
+import { downloadTextFile } from '@/lib/export/download';
+
+const CATEGORY_LABELS = Object.fromEntries(
+  CATEGORIES.map((c) => [c, CATEGORY_META[c].label])
+) as Record<Category, string>;
 
 const CategoryDonut = dynamic(() => import('@/components/charts/CategoryDonut'), {
   ssr: false,
@@ -80,6 +86,36 @@ export default function SummaryPage() {
       toast.success('Summary copied');
     } catch {
       toast.error('Could not copy summary');
+    }
+  }
+
+  function handleExportCsv() {
+    if (!expenses) return;
+    try {
+      const { csv, rowCount } = buildExpensesCsv({
+        members: members.map((m) => ({ id: m.id, name: m.display_name })),
+        expenses: expenses.map((r) => ({
+          id: r.id,
+          title: r.title,
+          amountMinor: r.amount_minor,
+          category: r.category,
+          date: r.expense_date,
+          paidBy: r.paid_by,
+          splits: r.splits.map((s) => ({ memberId: s.member_id, amountMinor: s.amount_minor })),
+          deletedAt: r.deleted_at,
+        })),
+        startDate: trip.start_date,
+        currency: trip.currency,
+        categoryLabels: CATEGORY_LABELS,
+      });
+      if (rowCount === 0) {
+        toast('No expenses to export yet');
+        return;
+      }
+      downloadTextFile(csvFilename(trip.name), csv, 'text/csv;charset=utf-8');
+      toast.success(`Exported ${rowCount} ${rowCount === 1 ? 'expense' : 'expenses'}`);
+    } catch {
+      toast.error('Could not export CSV');
     }
   }
 
@@ -350,6 +386,10 @@ export default function SummaryPage() {
 
       {/* 7. Footer actions */}
       <div className="flex flex-wrap gap-2 pt-2">
+        <Button className="flex-1" onClick={handleExportCsv}>
+          <Download className="h-4 w-4" />
+          Export CSV
+        </Button>
         <Button variant="outline" className="flex-1" onClick={handleCopySummary}>
           <Copy className="h-4 w-4" />
           Copy summary

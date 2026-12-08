@@ -15,6 +15,7 @@ Core:
 - Live balances, ledger drill-down per person, and a settlement plan with the minimum number of payments
 - Closing a trip makes it read-only at the database level and shows total, per-person spend, category chart, day chart, paid vs consumed table, and settlement
 - Real-time sync via Supabase Realtime (with 8s polling fallback) and optimistic concurrency conflict handling
+- CSV export from the Summary: one row per active expense with the exact recorded per-member shares, integer minor-unit formatting, RFC 4180 escaping, Unicode support, and a local Blob download
 
 ## Tech stack
 
@@ -52,6 +53,10 @@ Every person has a join time (`joined_at`) and an optional leave time (`left_at`
 Money is stored as integer minor units (`bigint` paise/cents). Equal splits use the largest-remainder method: everyone gets the floor of their share and the leftover units go to the people with the largest remainders, with ties rotated by an FNV-1a hash of the expense `id` so one person does not always absorb the extra paisa. A deferred database trigger (`assert_split_sum`) rejects any expense whose shares do not add up exactly to the total.
 
 Balance = amount paid minus amount consumed. The payer's own share is part of consumed, so nobody owes themselves. Settlement is computed from net balances, so circular debts cancel automatically. For up to 14 people the app finds the minimum number of payments with a subset DP over zero-sum groups; above that it uses the greedy largest-creditor-versus-largest-debtor method (at most `n - 1` payments). All of this is deterministic TypeScript with unit and property tests. No AI is involved in any money calculation.
+
+## CSV export
+
+The Summary has an **Export CSV** action for both open previews and closed trips. It downloads `TripSplit-<trip-name>.csv` entirely in the browser: one row per active (non-deleted) expense, with date, day number, title, category, total amount, payer, and one column per trip member containing the exact recorded `expense_splits` amount. Shares are never recalculated, so a recorded zero share stays `0.00` and a member without a split row for that expense is left blank. Minor units become major units with integer/string arithmetic, respecting the trip currency's decimal precision (for example JPY has no decimals). Fields containing commas, double quotes, or newlines are quoted per RFC 4180, and Unicode names and titles are preserved. No data leaves the device.
 
 ## Concurrency and real-time
 

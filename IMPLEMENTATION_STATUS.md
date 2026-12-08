@@ -12,6 +12,7 @@
 - [x] **Phase 5:** Migration `0006_close.sql`, pure `buildSummary` (`lib/finance/summary.ts`) + tests, Summary tab (`CategoryDonut` & `DayBars` dynamically imported + table toggles), Close/Reopen trip flow, read-only enforcement.
 - [x] **Phase 6:** `useTripRealtime` (cache patching + debounced expense refetch + presence + 8s polling fallback), offline banner, Activity feed sheet, `tests/concurrency.test.ts`.
 - [x] **Phase 7:** Migration `0007_seed.sql`, Try demo trip & Reset demo wiring, `README.md`, `.github/workflows/keepalive.yml`, `.github/workflows/ci.yml`.
+- [x] **Extra E7 (CSV export):** Summary **Export CSV** action with a pure builder that emits one row per active expense, the exact recorded per-member shares, exact minor-unit formatting, RFC 4180 escaping, Unicode support, and a browser Blob download; covered by `tests/export/expenses-csv.test.ts`.
 
 ## Pending / Manual Configuration Steps
 

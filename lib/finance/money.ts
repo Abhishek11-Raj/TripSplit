@@ -30,6 +30,20 @@ export function parseAmount(input: string, currency: string, opts: { allowZero?:
   return minor === 0 && !opts.allowZero ? null : minor;
 }
 
+/**
+ * Exact decimal string for exports and machine-readable output: no grouping, no
+ * currency symbol, and no floating-point arithmetic. Uses string slicing so the
+ * minor units are converted to major units with integer precision.
+ */
+export function formatMinorPlain(n: Minor, currency: string): string {
+  assertMinor(n);
+  const d = decimalsOf(currency);
+  const sign = n < 0 ? '-' : '';
+  const digits = String(Math.abs(n)).padStart(d + 1, '0');
+  if (d === 0) return sign + digits;
+  return sign + digits.slice(0, -d) + '.' + digits.slice(-d);
+}
+
 /** Display only. The division here is the one place a float appears, and it is never stored. */
 export function formatMinor(n: Minor, currency: string, opts: { sign?: boolean; locale?: string } = {}): string {
   const d = decimalsOf(currency);
