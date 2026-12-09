@@ -18,6 +18,7 @@ Core:
 - CSV export from the Summary: one row per active expense with the exact recorded per-member shares, integer minor-unit formatting, RFC 4180 escaping, Unicode support, and a local Blob download
 - Per-category budgets on the Summary with budget-vs-actual bars, remaining or over-budget status, admin inline editing, and a spending-pace line on Expenses
 - Record settlement payments (full or partial) with payment history and undo, UPI deep links and copyable UPI details, and WhatsApp / copy settlement sharing — payments are user-confirmed records, never bank-verified
+- Optional AI travel guides per route stop (cached on the stop) and quick expense drafts that parse natural language locally first, with a Gemini fallback only for low-confidence text — AI only suggests and extracts; deterministic code validates and saves all money data
 
 ## Tech stack
 
@@ -76,17 +77,28 @@ Each member can save their own UPI ID on the People tab (**My UPI ID**, validate
 
 Closed trips are read-only for trip expenses, members, stops and budgets. Recording and undoing payments remains allowed so participants can settle their outstanding balances.
 
+## AI travel guides and quick expense drafts (optional)
+
+Two AI-assisted features sit on top of the deterministic app. AI never calculates, splits or settles money and never submits an expense; it only suggests guide text and pre-fills the existing forms for review.
+
+- **Stop guides (E4-A):** when enabled, each stop card shows **Ideas for {stop}**. Guides are generated server-side by Gemini, validated against a bounded schema, labelled “AI suggestion — double-check before you go”, and cached on the stop row (`ai_guide`, `ai_guide_for`, `ai_guide_at`) under the existing stops RLS, so the whole group shares one guide. Renaming a stop invalidates the cached guide. If generation fails, the sheet shows “Ideas are unavailable right now” and that stop’s action hides for five minutes; the Route page keeps working.
+- **Quick expense drafts (E4-B):** the Add Expense sheet has a one-line **Quick draft** box (for example “Riya paid 2400 for dinner, split between all three”). A deterministic parser (`lib/finance/quick-parse.ts`) runs first and needs no API key. Only when it cannot confidently resolve amount/payer/participants does the sheet call the Gemini fallback, which returns names as plain text; application code resolves them by exact, then case-insensitive, then unique-prefix matching, reports unmatched or ambiguous names, and pre-fills the normal form. Nothing is saved automatically.
+
+Both routes act with the caller’s Supabase token (RLS stays authoritative; no service role), use an 8-second timeout, bounded JSON output validated with Zod, and a per-user limit of 10 AI generations per hour keyed by verified user ID. The limiter is in-memory per server instance, so on serverless platforms it is a per-instance best effort, not a globally shared quota; provider quotas remain the backstop. Without a configured key the routes return 501 and the rest of the app is unaffected.
+
+To enable AI: obtain a key in Google AI Studio, set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.8-flash` server-side (locally or in Vercel — never with a `NEXT_PUBLIC_` prefix), set `NEXT_PUBLIC_AI_ENABLED=1`, then restart the local server or redeploy Vercel.
+
 ## Concurrency and real-time
 
 Expense saves are atomic database functions with client-generated UUIDs, so retries cannot duplicate. Edits carry a `version` and a row lock (`FOR UPDATE`), and a stale edit gets `VERSION_CONFLICT`. Stops use fractional-index keys (`COLLATE "C"`), so inserts and reorders touch one row each. Realtime patches the cache; if the socket drops, the app polls every 8 seconds.
 
 ## Security
 
-Row Level Security is enabled on every table. Writes to `trips`, `members`, `expenses`, `expense_splits`, per-category `budgets`, and `payments` go exclusively through `security definer` RPC functions granted only to `authenticated`; clients have no direct insert, update or delete access to those tables. A closed trip is read-only for expenses, members, stops and budgets at the database level, with recording and undoing payments as the deliberate exception described above. No secrets are stored in the repository.
+Row Level Security is enabled on every table. Writes to `trips`, `members`, `expenses`, `expense_splits`, per-category `budgets`, and `payments` go exclusively through `security definer` RPC functions granted only to `authenticated`; clients have no direct insert, update or delete access to those tables. A closed trip is read-only for expenses, members, stops and budgets at the database level, with recording and undoing payments as the deliberate exception described above. The optional AI routes run server-side with the caller’s own token, keep the Gemini key exclusively in `GEMINI_API_KEY`, and never expose user prompts or financial data to the model beyond the bounded text being drafted. No secrets are stored in the repository.
 
 ## Testing
 
-`npm test` runs the finance, route, share and form-logic unit and property tests (Vitest + fast-check). Integration tests (`rls.test.ts`, `expenses.rpc.test.ts`, `balances.crosscheck.test.ts`, `concurrency.test.ts`, `budgets.rpc.test.ts`, `payments.rpc.test.ts`) self-skip when Supabase env vars are not set and run against a live project when configured.
+`npm test` runs the finance (including the deterministic quick parser), route, share, form-logic and AI-schema/limiter unit tests with a mocked Gemini transport (Vitest + fast-check). Integration tests (`rls.test.ts`, `expenses.rpc.test.ts`, `balances.crosscheck.test.ts`, `concurrency.test.ts`, `budgets.rpc.test.ts`, `payments.rpc.test.ts`, `ai.rpc.test.ts`) self-skip when Supabase env vars are not set and run against a live project when configured; the AI route suite mocks Gemini so test runs do not spend API quota.
 
 ## Demo trip numbers
 

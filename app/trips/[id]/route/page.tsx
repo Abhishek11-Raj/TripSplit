@@ -28,6 +28,7 @@ import {
   Plane,
   Plus,
   RefreshCw,
+  Sparkles,
   TrainFront,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -45,6 +46,7 @@ import { useTripContext } from '@/components/shared/trip-context';
 import { useDeleteStop, useMoveStop, useSetMode, useSetStopCoords, useStops } from '@/lib/hooks/useStops';
 import { ModeSheet } from '@/components/route/mode-sheet';
 import { StopSheet } from '@/components/route/stop-sheet';
+import { StopGuideSheet } from '@/components/route/stop-guide-sheet';
 import { RouteMapView } from '@/components/route/route-map-view';
 import type { MapStop } from '@/components/route/route-map';
 import { MODES, sortStops, stopWarnings, type TravelMode } from '@/lib/route';
@@ -53,6 +55,8 @@ import { dayNumber, tripDate } from '@/lib/finance';
 import { formatDateTime } from '@/lib/format';
 import { friendlyError } from '@/lib/api/errors';
 import type { StopRow } from '@/lib/api/stops';
+
+const AI_ENABLED = process.env.NEXT_PUBLIC_AI_ENABLED === '1';
 
 const MODE_ICONS: Record<TravelMode, typeof Car> = {
   car: Car,
@@ -104,6 +108,8 @@ function SortableStopCard({
   onMoveDown,
   onDelete,
   onFindOnMap,
+  showGuide,
+  onGuide,
 }: {
   stop: StopRow;
   index: number;
@@ -119,6 +125,8 @@ function SortableStopCard({
   onMoveDown: () => void;
   onDelete: () => void;
   onFindOnMap: () => void;
+  showGuide: boolean;
+  onGuide: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: stop.id,
@@ -209,6 +217,17 @@ function SortableStopCard({
               {geocoding ? 'Finding…' : 'Find on map'}
             </button>
           )}
+
+          {showGuide && (
+            <button
+              type="button"
+              onClick={onGuide}
+              className="mt-1 inline-flex max-w-full min-h-[44px] items-center gap-1.5 rounded-md px-1 text-sm font-semibold text-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span className="truncate">Ideas for {stop.name}</span>
+            </button>
+          )}
         </div>
 
         {!readOnly && (
@@ -258,6 +277,8 @@ export default function RoutePage() {
   const [editingStop, setEditingStop] = useState<StopRow | null>(null);
   const [view, setView] = useState<'list' | 'map'>('list');
   const [geocodingId, setGeocodingId] = useState<string | null>(null);
+  const [guideStop, setGuideStop] = useState<StopRow | null>(null);
+  const [guideHidden, setGuideHidden] = useState<Record<string, boolean>>({});
 
   const sorted = useMemo(() => sortStops(stops ?? []), [stops]);
   const warningsMap = useMemo(
@@ -416,6 +437,8 @@ export default function RoutePage() {
                   onMoveDown={() => moveStop.mutate({ id: stop.id, toIndex: idx + 1 })}
                   onDelete={() => deleteStopMut.mutate(stop.id)}
                   onFindOnMap={() => handleFindOnMap(stop)}
+                  showGuide={AI_ENABLED && !guideHidden[stop.id]}
+                  onGuide={() => setGuideStop(stop)}
                 />
 
                 {next && (
@@ -513,6 +536,24 @@ export default function RoutePage() {
         timezone={trip.timezone}
         afterId={afterId}
         editing={editingStop}
+      />
+
+      <StopGuideSheet
+        key={guideStop?.id ?? 'none'}
+        stop={guideStop}
+        open={Boolean(guideStop)}
+        onClose={() => setGuideStop(null)}
+        onError={(stopId) => {
+          setGuideHidden((prev) => (prev[stopId] ? prev : { ...prev, [stopId]: true }));
+          setTimeout(() => {
+            setGuideHidden((prev) => {
+              if (!prev[stopId]) return prev;
+              const next = { ...prev };
+              delete next[stopId];
+              return next;
+            });
+          }, 5 * 60_000);
+        }}
       />
     </div>
   );

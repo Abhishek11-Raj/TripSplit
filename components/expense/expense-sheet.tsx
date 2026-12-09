@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ChevronDown, ChevronUp, Loader2, Lock } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronUp, Loader2, Lock, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
@@ -24,11 +24,13 @@ import {
   decimalsOf,
   eligibleIds,
   formatMinor,
+  parseQuickExpense,
   splitEqual,
   tripDate,
   type Category,
   type MemberLite,
 } from '@/lib/finance';
+import { supabase } from '@/lib/supabase/client';
 import { useCreateExpense, useUpdateExpense } from '@/lib/hooks/useExpenses';
 import { fetchExpenses, type ExpenseRow } from '@/lib/api/expenses';
 import { friendlyError } from '@/lib/api/errors';
@@ -143,6 +145,10 @@ export function ExpenseSheet({
   const [overrideTarget, setOverrideTarget] = useState<MemberRow | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [conflictOpen, setConflictOpen] = useState(false);
+  const [quickText, setQuickText] = useState('');
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickNotice, setQuickNotice] = useState<string | null>(null);
+  const [quickSource, setQuickSource] = useState<'local' | 'ai' | null>(null);
 
   // Reset form when sheet opens or editing target changes
   const [prevKey, setPrevKey] = useState<string>('');
@@ -153,6 +159,9 @@ export function ExpenseSheet({
     setForm(next.form);
     setDraftId(next.draftId);
     setShowMore(Boolean(editing?.is_fixed || editing?.notes));
+    setQuickText('');
+    setQuickNotice(null);
+    setQuickSource(null);
   }
 
   const tripLite = useMemo(
@@ -252,6 +261,102 @@ export function ExpenseSheet({
     });
   }
 
+  interface QuickDraft {
+    amountText: string | null;
+    payerId: string | null;
+    title: string | null;
+    category: Category | null;
+    everyone: boolean;
+    participantIds: string[];
+  }
+
+  function applyQuickDraft(d: QuickDraft) {
+    setForm((f) => {
+      const next = { ...f };
+      if (d.amountText) next.amountText = d.amountText;
+      if (d.title) next.title = d.title;
+      if (d.category) next.category = d.category;
+      if (d.payerId) next.paidBy = d.payerId;
+      if (d.everyone) {
+        next.selected = [...derived.eligible];
+      } else if (d.participantIds.length > 0) {
+        next.selected = d.participantIds.filter((id) => derived.eligible.has(id));
+      }
+      return next;
+    });
+  }
+
+  async function handleQuickParse() {
+    const text = quickText.trim();
+    if (!text || quickBusy) return;
+    setQuickBusy(true);
+    try {
+      const local = parseQuickExpense(
+        text,
+        members.map((m) => ({ id: m.id, name: m.display_name })),
+        me?.id ?? null
+      );
+      let draft: QuickDraft = {
+        amountText: local.amountText,
+        payerId: local.payerId,
+        title: local.title || null,
+        category: local.category,
+        everyone: local.everyone,
+        participantIds: local.participantIds,
+      };
+      let source: 'local' | 'ai' = 'local';
+      let unmatched = local.unmatchedNames;
+      let ambiguous = local.ambiguousNames;
+
+      if (local.confidence === 'low' && process.env.NEXT_PUBLIC_AI_ENABLED === '1' && me) {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData.session?.access_token;
+          if (token) {
+            const res = await fetch('/api/ai/expense-draft', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ text: text.slice(0, 300), tripId: trip.id }),
+            });
+            if (res.ok) {
+              const json = (await res.json()) as {
+                source?: string;
+                draft?: QuickDraft;
+                unmatchedNames?: string[];
+                ambiguousNames?: string[];
+              };
+              if (json.draft) {
+                draft = { ...draft, ...json.draft };
+                source = json.source === 'ai' ? 'ai' : 'local';
+                unmatched = json.unmatchedNames ?? unmatched;
+                ambiguous = json.ambiguousNames ?? ambiguous;
+              }
+            } else if (res.status !== 501) {
+              toast('AI draft is unavailable — filled what could be parsed locally.');
+            }
+          }
+        } catch {
+          toast('AI draft is unavailable — filled what could be parsed locally.');
+        }
+      }
+
+      applyQuickDraft(draft);
+      setQuickSource(source);
+      const notes: string[] = [];
+      if (unmatched.length > 0) notes.push(`Could not match: ${unmatched.join(', ')} — pick manually.`);
+      if (ambiguous.length > 0) notes.push(`Ambiguous name (pick manually): ${ambiguous.join(', ')}`);
+      setQuickNotice(notes.length ? notes.join(' ') : null);
+      if (!draft.amountText && !draft.payerId && !draft.title) {
+        toast('Could not fill much from that — add the amount and who paid.');
+      }
+    } finally {
+      setQuickBusy(false);
+    }
+  }
+
   async function handleSubmit(e?: React.FormEvent) {
     e?.preventDefault();
     if (!derived.valid || !derived.amount) return;
@@ -335,6 +440,48 @@ export function ExpenseSheet({
           </SheetHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {!editing && (
+              <div className="space-y-2 rounded-xl border border-dashed border-border bg-surface p-3">
+                <Label htmlFor="exp-quick" className="text-sm font-semibold">
+                  Quick draft
+                </Label>
+                <Input
+                  id="exp-quick"
+                  value={quickText}
+                  onChange={(e) => setQuickText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleQuickParse();
+                    }
+                  }}
+                  placeholder="Riya paid 2400 for dinner, split between all three."
+                  maxLength={300}
+                  autoComplete="off"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm text-muted-foreground">
+                    {quickSource === 'ai'
+                      ? 'AI-generated draft — review before saving.'
+                      : quickSource === 'local'
+                        ? 'Parsed draft — review before saving.'
+                        : 'Describe it, then Parse. You review before saving.'}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleQuickParse()}
+                    disabled={quickBusy || !quickText.trim()}
+                  >
+                    {quickBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                    {quickBusy ? 'Parsing…' : 'Parse'}
+                  </Button>
+                </div>
+                {quickNotice && <p className="text-sm text-muted-foreground">{quickNotice}</p>}
+              </div>
+            )}
+
             {/* Amount */}
             <div className="rounded-xl bg-background p-3 text-center">
               <Label htmlFor="exp-amount" className="sr-only">

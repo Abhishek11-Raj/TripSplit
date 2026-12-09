@@ -7,3 +7,4 @@ export * from './settle';
 export * from './summary';
 export * from './budget';
 export * from './pace';
+export * from './quick-parse';

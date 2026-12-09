@@ -358,6 +358,9 @@ export type Database = {
       }
       stops: {
         Row: {
+          ai_guide: Json | null
+          ai_guide_at: string | null
+          ai_guide_for: string | null
           arrive_at: string | null
           created_at: string
           deleted_at: string | null
@@ -377,6 +380,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_guide?: Json | null
+          ai_guide_at?: string | null
+          ai_guide_for?: string | null
           arrive_at?: string | null
           created_at?: string
           deleted_at?: string | null
@@ -395,6 +401,9 @@ export type Database = {
           version?: number
         }
         Update: {
+          ai_guide?: Json | null
+          ai_guide_at?: string | null
+          ai_guide_for?: string | null
           arrive_at?: string | null
           created_at?: string
           deleted_at?: string | null
