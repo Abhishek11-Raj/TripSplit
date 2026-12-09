@@ -6,4 +6,5 @@ export const qk = {
   expenses: (id: string) => ['expenses', id] as const,
   activity: (id: string) => ['activity', id] as const,
   budgets: (id: string) => ['budgets', id] as const,
+  payments: (id: string) => ['payments', id] as const,
 };

@@ -16,6 +16,8 @@
   --border: #E2E2EE;
   --ring: #1B1464;
   --radius: 0.75rem;
+  --trip-header-height: 65px;
+  --trip-scroll-offset: 10rem;
 }
 
 @theme inline {
@@ -82,7 +84,7 @@ body {
   border-radius: 9999px;
   background: #1B1464;
   color: #FFFFFF;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   border: 2px solid #FFFFFF;
   box-shadow: 0 2px 6px rgba(20, 20, 43, 0.25);

@@ -33,12 +33,20 @@ export function useTripRealtime(tripId: string, myMemberId?: string) {
     if (!hasSupabaseEnv) return;
 
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let paymentTimer: ReturnType<typeof setTimeout> | null = null;
     let wasDown = false;
     const refreshExpenses = () => {
       if (timer) return;
       timer = setTimeout(() => {
         timer = null;
         qc.invalidateQueries({ queryKey: qk.expenses(tripId) });
+      }, 300);
+    };
+    const refreshPayments = () => {
+      if (paymentTimer) return;
+      paymentTimer = setTimeout(() => {
+        paymentTimer = null;
+        qc.invalidateQueries({ queryKey: qk.payments(tripId) });
       }, 300);
     };
 
@@ -56,6 +64,7 @@ export function useTripRealtime(tripId: string, myMemberId?: string) {
       )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses', filter: byTrip }, refreshExpenses)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'expense_splits', filter: byTrip }, refreshExpenses)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payments', filter: byTrip }, refreshPayments)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_log', filter: byTrip }, () =>
         qc.invalidateQueries({ queryKey: qk.activity(tripId) })
       )
@@ -76,6 +85,7 @@ export function useTripRealtime(tripId: string, myMemberId?: string) {
 
     return () => {
       if (timer) clearTimeout(timer);
+      if (paymentTimer) clearTimeout(paymentTimer);
       supabase.removeChannel(ch);
     };
   }, [tripId, myMemberId, qc]);

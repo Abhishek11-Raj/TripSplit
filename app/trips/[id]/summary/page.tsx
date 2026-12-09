@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -18,7 +18,9 @@ import {
 import { BudgetOverview } from '@/components/budget/budget-overview';
 import { useTripContext } from '@/components/shared/trip-context';
 import { useExpenses } from '@/lib/hooks/useExpenses';
+import { usePayments } from '@/lib/hooks/usePayments';
 import { toLite } from '@/lib/api/expenses';
+import { toPayment } from '@/lib/api/payments';
 import { reopenTrip } from '@/lib/api/trips';
 import { friendlyError } from '@/lib/api/errors';
 import { qk } from '@/lib/api/keys';
@@ -53,7 +55,17 @@ const DayBars = dynamic(() => import('@/components/charts/DayBars'), {
 
 export default function SummaryPage() {
   const { trip, members, isAdmin, isClosed } = useTripContext();
-  const { data: expenses, isLoading, isError, error, refetch } = useExpenses(trip.id);
+  const expensesQ = useExpenses(trip.id);
+  const paymentsQ = usePayments(trip.id);
+  const expenses = expensesQ.data;
+  const payments = paymentsQ.data;
+  const isLoading = expensesQ.isLoading || paymentsQ.isLoading;
+  const isError = expensesQ.isError || paymentsQ.isError;
+  const error = expensesQ.error ?? paymentsQ.error;
+  const refetch = () => {
+    expensesQ.refetch();
+    paymentsQ.refetch();
+  };
   const qc = useQueryClient();
   const router = useRouter();
 
@@ -65,20 +77,47 @@ export default function SummaryPage() {
   const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m.display_name])), [members]);
 
   const summary = useMemo(() => {
-    if (!expenses) return null;
+    if (!expenses || !payments) return null;
     return buildSummary({
       memberIds: members.map((m) => m.id),
       expenses: expenses.map(toLite),
+      payments: payments.map(toPayment),
       startDate: trip.start_date,
       endDate: trip.end_date,
     });
-  }, [expenses, members, trip.start_date, trip.end_date]);
+  }, [expenses, payments, members, trip.start_date, trip.end_date]);
 
   const [activeSection, setActiveSection] = useState<string>('overview');
+  const navRef = useRef<HTMLElement | null>(null);
+  const [scrollOffset, setScrollOffset] = useState(132);
 
   useEffect(() => {
     if (!summary) return;
-    const headerOffset = 132;
+    const nav = navRef.current;
+    const header = document.querySelector<HTMLElement>('[data-trip-header]');
+    if (!nav || !header) return;
+    const root = document.documentElement;
+
+    const update = () => {
+      const next = Math.round(header.getBoundingClientRect().height + nav.getBoundingClientRect().height + 8);
+      root.style.setProperty('--trip-scroll-offset', `${next}px`);
+      setScrollOffset((prev) => (prev === next ? prev : next));
+    };
+
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    observer.observe(nav);
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      root.style.setProperty('--trip-scroll-offset', '10rem');
+    };
+  }, [summary]);
+
+  useEffect(() => {
+    if (!summary) return;
     let frame = 0;
 
     const update = () => {
@@ -86,7 +125,7 @@ export default function SummaryPage() {
       let current: string = SUMMARY_SECTIONS[0].id;
       for (const section of SUMMARY_SECTIONS) {
         const el = document.getElementById(section.id);
-        if (el && el.getBoundingClientRect().top <= headerOffset) current = section.id;
+        if (el && el.getBoundingClientRect().top <= scrollOffset) current = section.id;
       }
       setActiveSection(current);
     };
@@ -103,7 +142,7 @@ export default function SummaryPage() {
       window.removeEventListener('resize', onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [summary]);
+  }, [summary, scrollOffset]);
 
   async function handleCopySummary() {
     if (!summary) return;
@@ -214,8 +253,10 @@ export default function SummaryPage() {
 
       {/* Sticky navigation chips */}
       <nav
+        ref={navRef}
         aria-label="Summary sections"
-        className="sticky top-[65px] z-20 -mx-4 flex gap-1.5 overflow-x-auto border-y border-border/70 bg-background/95 px-4 py-2 backdrop-blur"
+        style={{ top: 'var(--trip-header-height)' }}
+        className="sticky z-20 -mx-4 flex gap-1.5 overflow-x-auto border-y border-border/70 bg-background/95 px-4 py-2 backdrop-blur"
       >
         {SUMMARY_SECTIONS.map((c) => {
           const active = activeSection === c.id;
@@ -237,7 +278,7 @@ export default function SummaryPage() {
       </nav>
 
       {/* 1. Hero card */}
-      <section id="overview" className="scroll-mt-40 rounded-xl border border-border bg-surface p-5 shadow-xs">
+      <section id="overview" className="scroll-mt-[var(--trip-scroll-offset)] rounded-xl border border-border bg-surface p-5 shadow-xs">
         <p className="text-sm font-semibold text-muted-foreground">
           {formatShortDate(trip.start_date)} – {formatShortDate(trip.end_date)} ·{' '}
           {trip.closed_at ? `Closed on ${formatShortDate(trip.closed_at.slice(0, 10))}` : 'Open trip'}
@@ -288,7 +329,7 @@ export default function SummaryPage() {
           </section>
 
           {/* 3. Category breakdown */}
-          <section id="categories" className="scroll-mt-40 space-y-3 rounded-xl border border-border bg-surface p-4">
+          <section id="categories" className="scroll-mt-[var(--trip-scroll-offset)] space-y-3 rounded-xl border border-border bg-surface p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-foreground">Category breakdown</h2>
               <Button variant="ghost" size="sm" onClick={() => setCatTable((v) => !v)}>
@@ -330,7 +371,7 @@ export default function SummaryPage() {
           </section>
 
           {/* 4. Day-wise spending */}
-          <section id="days" className="scroll-mt-40 space-y-3 rounded-xl border border-border bg-surface p-4">
+          <section id="days" className="scroll-mt-[var(--trip-scroll-offset)] space-y-3 rounded-xl border border-border bg-surface p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-foreground">Day-wise spending</h2>
               <Button variant="ghost" size="sm" onClick={() => setDayTable((v) => !v)}>
@@ -362,7 +403,7 @@ export default function SummaryPage() {
           </section>
 
           {/* 5. Paid vs consumed */}
-          <section id="paid-vs-used" className="scroll-mt-40 space-y-2 rounded-xl border border-border bg-surface p-4">
+          <section id="paid-vs-used" className="scroll-mt-[var(--trip-scroll-offset)] space-y-2 rounded-xl border border-border bg-surface p-4">
             <h2 className="text-sm font-bold text-foreground">Paid vs consumed</h2>
             <p className="text-sm text-muted-foreground">
               Consumed is your share of every expense you were part of.
@@ -406,7 +447,7 @@ export default function SummaryPage() {
           </section>
 
           {/* 6. Settlement plan */}
-          <section id="settle" className="scroll-mt-40 space-y-2">
+          <section id="settle" className="scroll-mt-[var(--trip-scroll-offset)] space-y-2">
             <h2 className="px-1 text-sm font-bold text-foreground">Settlement plan</h2>
             {summary.transfers.length === 0 ? (
               <div className="rounded-xl border border-border bg-surface p-4 text-center text-sm text-muted-foreground">

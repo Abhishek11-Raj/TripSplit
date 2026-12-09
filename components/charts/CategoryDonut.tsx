@@ -26,7 +26,7 @@ export default function CategoryDonut({
               <Cell key={d.name} fill={d.color} />
             ))}
           </Pie>
-          <Tooltip formatter={(v) => formatMinor(Number(v), currency)} />
+          <Tooltip formatter={(v) => formatMinor(Number(v), currency)} contentStyle={{ fontSize: 14 }} />
         </PieChart>
       </ResponsiveContainer>
     </div>

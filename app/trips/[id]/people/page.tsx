@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { MoreVertical, Settings, UserPlus, Share2, LogOut } from 'lucide-react';
+import { Copy, MoreVertical, Settings, UserPlus, Share2, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +25,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useTripContext } from '@/components/shared/trip-context';
+import { useSetUpiId } from '@/lib/hooks/usePayments';
+import { isValidUpiId } from '@/lib/share';
 import {
   CURRENCIES,
   addGuest,
@@ -43,6 +45,22 @@ import type { MemberRow } from '@/lib/hooks/useMembers';
 export default function PeoplePage() {
   const { trip, members, me, isAdmin, isClosed, openInvite } = useTripContext();
   const qc = useQueryClient();
+  const setUpiMut = useSetUpiId(trip.id);
+
+  const savedUpi = me?.upi_id ?? '';
+  const [upiDraft, setUpiDraft] = useState(savedUpi);
+  const [upiError, setUpiError] = useState('');
+  const [prevSavedUpi, setPrevSavedUpi] = useState(savedUpi);
+
+  // Keep the draft in sync when the saved UPI ID changes underneath us
+  // (for example after a save), without clobbering an in-progress edit.
+  if (savedUpi !== prevSavedUpi) {
+    setPrevSavedUpi(savedUpi);
+    if (upiDraft.trim() === prevSavedUpi.trim()) {
+      setUpiDraft(savedUpi);
+      setUpiError('');
+    }
+  }
 
   const [guestOpen, setGuestOpen] = useState(false);
   const [guestName, setGuestName] = useState('');
@@ -66,6 +84,47 @@ export default function PeoplePage() {
 
   async function refreshMembers() {
     await qc.invalidateQueries({ queryKey: qk.members(trip.id) });
+  }
+
+  const upiDirty = upiDraft.trim() !== savedUpi.trim();
+
+  async function handleSaveUpi(e: React.FormEvent) {
+    e.preventDefault();
+    if (!me) return;
+    const trimmed = upiDraft.trim();
+    if (trimmed && !isValidUpiId(trimmed)) {
+      setUpiError('Enter a valid UPI ID (for example name@upi).');
+      return;
+    }
+    setUpiError('');
+    try {
+      await setUpiMut.mutateAsync({ memberId: me.id, upi: trimmed || null });
+      toast.success(trimmed ? 'UPI ID saved' : 'UPI ID cleared');
+    } catch (err) {
+      toast.error(friendlyError(err));
+    }
+  }
+
+  async function handleClearUpi() {
+    if (!me) return;
+    setUpiDraft('');
+    setUpiError('');
+    if (!savedUpi) return;
+    try {
+      await setUpiMut.mutateAsync({ memberId: me.id, upi: null });
+      toast.success('UPI ID cleared');
+    } catch (err) {
+      toast.error(friendlyError(err));
+    }
+  }
+
+  async function copyUpi(upi: string) {
+    try {
+      await navigator.clipboard.writeText(upi);
+      toast.success('UPI ID copied');
+    } catch {
+      toast.error('Could not copy. Copy it manually instead.');
+    }
   }
 
   async function handleAddGuest(e: React.FormEvent) {
@@ -217,6 +276,46 @@ export default function PeoplePage() {
         )}
       </div>
 
+      {me?.user_id && (
+        <section aria-label="My UPI ID" className="space-y-3 rounded-xl border border-border bg-surface p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-foreground">My UPI ID</h2>
+            {savedUpi && !upiDirty && <Badge variant="secondary">Saved</Badge>}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Trip members use this to pay you back. Only you can change it.
+          </p>
+          <form onSubmit={handleSaveUpi} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="my-upi">My UPI ID</Label>
+              <Input
+                id="my-upi"
+                value={upiDraft}
+                onChange={(e) => setUpiDraft(e.target.value)}
+                placeholder="name@okaxis"
+                autoComplete="off"
+                aria-describedby={upiError ? 'my-upi-error' : undefined}
+              />
+              {upiError && (
+                <p id="my-upi-error" className="text-sm text-negative">
+                  {upiError}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" disabled={setUpiMut.isPending || !upiDirty}>
+                {setUpiMut.isPending ? 'Saving…' : 'Save UPI ID'}
+              </Button>
+              {(savedUpi || upiDraft) && (
+                <Button type="button" variant="outline" onClick={() => void handleClearUpi()} disabled={setUpiMut.isPending}>
+                  Clear
+                </Button>
+              )}
+            </div>
+          </form>
+        </section>
+      )}
+
       <div className="divide-y divide-border rounded-xl border border-border bg-surface">
         {members.map((m) => {
           const isMe = me?.id === m.id;
@@ -250,6 +349,21 @@ export default function PeoplePage() {
                       ? `Left ${formatDateTime(m.left_at, trip.timezone)}`
                       : `Joined ${formatDateTime(m.joined_at, trip.timezone)}`}
                   </p>
+                  {m.upi_id && (
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+                      <span className="tabular-nums">UPI {m.upi_id}</span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="px-2"
+                        onClick={() => void copyUpi(m.upi_id as string)}
+                        aria-label={`Copy ${m.display_name}'s UPI ID`}
+                      >
+                        <Copy className="h-4 w-4" />
+                        Copy
+                      </Button>
+                    </p>
+                  )}
                 </div>
               </div>
 

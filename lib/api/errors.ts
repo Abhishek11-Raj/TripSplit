@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   MIN_TWO_STOPS: 'A trip needs at least a start and an end.',
   NOT_FOUND: 'That item no longer exists.',
   INVALID_UPI: 'Please enter a valid UPI ID (for example name@upi).',
+  INVALID_PAYMENT: 'Check the payment amount and try again.',
 };
 
 export function friendlyError(e: unknown): string {

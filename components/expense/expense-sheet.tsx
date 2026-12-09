@@ -455,7 +455,7 @@ export function ExpenseSheet({
                     >
                       {!elig && <Lock className="h-3 w-3" />}
                       <span>{m.display_name}</span>
-                      {isOverridden && <span className="text-[10px] opacity-80">(admin)</span>}
+                      {isOverridden && <span className="text-sm opacity-80">(admin)</span>}
                     </button>
                   );
                 })}

@@ -73,7 +73,7 @@ export function BudgetOverview({
   }
 
   return (
-    <section id="budgets" className="scroll-mt-40 space-y-3 rounded-xl border border-border bg-surface p-4">
+    <section id="budgets" className="scroll-mt-[var(--trip-scroll-offset)] space-y-3 rounded-xl border border-border bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-foreground">Budget vs actual</h2>

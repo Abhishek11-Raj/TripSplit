@@ -280,6 +280,82 @@ export type Database = {
           },
         ]
       }
+      payments: {
+        Row: {
+          amount_minor: number
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          from_member: string
+          id: string
+          note: string | null
+          paid_on: string
+          to_member: string
+          trip_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          from_member: string
+          id?: string
+          note?: string | null
+          paid_on?: string
+          to_member: string
+          trip_id: string
+        }
+        Update: {
+          amount_minor?: number
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          from_member?: string
+          id?: string
+          note?: string | null
+          paid_on?: string
+          to_member?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_from_member_trip_id_fkey"
+            columns: ["from_member", "trip_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id", "trip_id"]
+          },
+          {
+            foreignKeyName: "payments_from_member_trip_id_fkey"
+            columns: ["from_member", "trip_id"]
+            isOneToOne: false
+            referencedRelation: "trip_balances"
+            referencedColumns: ["member_id", "trip_id"]
+          },
+          {
+            foreignKeyName: "payments_to_member_trip_id_fkey"
+            columns: ["to_member", "trip_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id", "trip_id"]
+          },
+          {
+            foreignKeyName: "payments_to_member_trip_id_fkey"
+            columns: ["to_member", "trip_id"]
+            isOneToOne: false
+            referencedRelation: "trip_balances"
+            referencedColumns: ["member_id", "trip_id"]
+          },
+          {
+            foreignKeyName: "payments_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stops: {
         Row: {
           arrive_at: string | null
@@ -508,6 +584,7 @@ export type Database = {
         Args: { p_expected_version?: number; p_id: string }
         Returns: undefined
       }
+      delete_payment: { Args: { p_id: string }; Returns: undefined }
       health_check: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_active_member: { Args: { t: string }; Returns: boolean }
       is_trip_admin: { Args: { t: string }; Returns: boolean }
@@ -525,6 +602,17 @@ export type Database = {
       rebalance_stops: {
         Args: { p_items: Json; p_trip: string }
         Returns: undefined
+      }
+      record_payment: {
+        Args: {
+          p_amount: number
+          p_from: string
+          p_id: string
+          p_note?: string
+          p_to: string
+          p_trip: string
+        }
+        Returns: string
       }
       reopen_trip: { Args: { p_trip: string }; Returns: undefined }
       reset_demo_trip: { Args: Record<PropertyKey, never>; Returns: string }
@@ -552,6 +640,10 @@ export type Database = {
           p_member: string
           p_role: Database["public"]["Enums"]["member_role"]
         }
+        Returns: undefined
+      }
+      set_upi_id: {
+        Args: { p_member: string; p_upi: string }
         Returns: undefined
       }
       trip_is_open: { Args: { t: string }; Returns: boolean }

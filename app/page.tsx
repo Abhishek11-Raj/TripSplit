@@ -48,7 +48,7 @@ export default function HomePage() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 p-4 pb-10">
-      <header className="flex items-center justify-between pt-2">
+      <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 pt-2">
         <div className="flex items-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <Compass className="h-5 w-5" />
@@ -169,7 +169,7 @@ export default function HomePage() {
                       <span
                         key={m.id}
                         title={m.display_name}
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${initialsColor(m.display_name)}`}
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold ${initialsColor(m.display_name)}`}
                       >
                         {initials(m.display_name)}
                       </span>

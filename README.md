@@ -17,6 +17,7 @@ Core:
 - Real-time sync via Supabase Realtime (with 8s polling fallback) and optimistic concurrency conflict handling
 - CSV export from the Summary: one row per active expense with the exact recorded per-member shares, integer minor-unit formatting, RFC 4180 escaping, Unicode support, and a local Blob download
 - Per-category budgets on the Summary with budget-vs-actual bars, remaining or over-budget status, admin inline editing, and a spending-pace line on Expenses
+- Record settlement payments (full or partial) with payment history and undo, UPI deep links and copyable UPI details, and WhatsApp / copy settlement sharing — payments are user-confirmed records, never bank-verified
 
 ## Tech stack
 
@@ -26,7 +27,7 @@ Next.js (App Router), React, TypeScript (strict), Tailwind CSS, shadcn/ui, TanSt
 
 1. `npm install`
 2. Create a Supabase project, enable anonymous sign-ins, and link it with `npx supabase link`
-3. `npm run db:push` to apply `supabase/migrations` (`0001_schema` through `0009_budgets`)
+3. `npm run db:push` to apply `supabase/migrations` (`0001_schema` through `0010_payments`)
 4. Copy `.env.example` to `.env.local` and fill `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 5. `npm run dev`; run tests with `npm test`
 
@@ -65,17 +66,27 @@ The Summary has a **Budget vs actual** section. Each category with spending or a
 
 The Expenses tab shows a compact pace line built from the trip dates and today in the trip timezone: before the trip it counts down, during the trip it shows the current day and average spend per elapsed trip day, and after the trip it shows the average per day across the whole trip. Soft-deleted expenses are excluded. Pace is informational only and never changes balances or settlements.
 
+## Payments, UPI and WhatsApp sharing
+
+The Balances tab can record a settlement payment against any suggested transfer: **Mark as paid** records the full amount, **Other amount** records a partial payment, and both go through the `record_payment` RPC with a client-generated UUID so retries cannot duplicate. Recorded payments enter the same balance maths as transfers — the payer's net position increases by the amount paid and the receiver's decreases — and the remaining settlement plan is recalculated immediately. A **Payments made** history below the plan shows sender, receiver, amount, date and note, with **Undo** (soft delete via `delete_payment`) for the payment creator or a trip admin.
+
+Payments are user-reported: TripSplit records them from the user's confirmation and never treats them as bank-verified. Opening a UPI app never marks anything as paid; the payer still presses **Mark as paid** after completing the transfer.
+
+Each member can save their own UPI ID on the People tab (**My UPI ID**, validated server-side by `set_upi_id`). On an INR trip, when the signed-in user is the suggested payer and the receiver has a valid UPI ID, the transfer card shows a **Pay with UPI** deep link built from integer minor units, plus copyable UPI ID and payment details for desktop. Otherwise it shows the receiver's UPI ID with a Copy button, or "Ask … for their UPI ID". **Share on WhatsApp** and **Copy settlement summary** share the current remaining plan (after recorded payments) using real trip and member names.
+
+Closed trips are read-only for trip expenses, members, stops and budgets. Recording and undoing payments remains allowed so participants can settle their outstanding balances.
+
 ## Concurrency and real-time
 
 Expense saves are atomic database functions with client-generated UUIDs, so retries cannot duplicate. Edits carry a `version` and a row lock (`FOR UPDATE`), and a stale edit gets `VERSION_CONFLICT`. Stops use fractional-index keys (`COLLATE "C"`), so inserts and reorders touch one row each. Realtime patches the cache; if the socket drops, the app polls every 8 seconds.
 
 ## Security
 
-Row Level Security is enabled on every table. Writes to `trips`, `members`, `expenses`, `expense_splits`, and per-category `budgets` go exclusively through `security definer` RPC functions granted only to `authenticated`. A closed trip is read-only at the database level. No secrets are stored in the repository.
+Row Level Security is enabled on every table. Writes to `trips`, `members`, `expenses`, `expense_splits`, per-category `budgets`, and `payments` go exclusively through `security definer` RPC functions granted only to `authenticated`; clients have no direct insert, update or delete access to those tables. A closed trip is read-only for expenses, members, stops and budgets at the database level, with recording and undoing payments as the deliberate exception described above. No secrets are stored in the repository.
 
 ## Testing
 
-`npm test` runs the finance, route, and form-logic unit and property tests (Vitest + fast-check). Integration tests (`rls.test.ts`, `expenses.rpc.test.ts`, `balances.crosscheck.test.ts`, `concurrency.test.ts`, `budgets.rpc.test.ts`) self-skip when Supabase env vars are not set and run against a live project when configured.
+`npm test` runs the finance, route, share and form-logic unit and property tests (Vitest + fast-check). Integration tests (`rls.test.ts`, `expenses.rpc.test.ts`, `balances.crosscheck.test.ts`, `concurrency.test.ts`, `budgets.rpc.test.ts`, `payments.rpc.test.ts`) self-skip when Supabase env vars are not set and run against a live project when configured.
 
 ## Demo trip numbers
 

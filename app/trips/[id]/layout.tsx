@@ -62,6 +62,7 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
   const userId = useSessionUserId();
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const liveStatusRef = useRef<'connecting' | 'live' | 'offline'>('connecting');
+  const headerRef = useRef<HTMLElement | null>(null);
   const pollMs: number | false = 8000;
 
   const tripQuery = useTrip(tripId, () => (liveStatusRef.current === 'live' ? false : pollMs));
@@ -87,6 +88,24 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
       window.removeEventListener('offline', off);
     };
   }, []);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const update = () => {
+      root.style.setProperty('--trip-header-height', `${Math.round(header.getBoundingClientRect().height)}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      root.style.setProperty('--trip-header-height', '65px');
+    };
+  }, [tripQuery.data, membersQuery.data]);
 
   const [inviteOpen, setInviteOpen] = useState(() => searchParams.get('invite') === '1');
   const [closeOpen, setCloseOpen] = useState(false);
@@ -194,7 +213,7 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
         <aside className="hidden md:flex md:w-56 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-surface md:p-4">
           <Link
             href="/"
-            className="mb-6 flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary"
+            className="mb-6 flex min-h-[44px] items-center gap-2 rounded-lg px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <ArrowLeft className="h-4 w-4" />
             All trips
@@ -222,10 +241,14 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Sticky top bar */}
-          <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-xs">
+          <header
+            ref={headerRef}
+            data-trip-header
+            className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-xs"
+          >
             <div className="mx-auto flex max-w-[720px] items-center justify-between gap-2 px-3 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
-                <Button asChild variant="ghost" size="icon" className="md:hidden" aria-label="All trips">
+                <Button asChild variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label="All trips">
                   <Link href="/">
                     <ArrowLeft className="h-5 w-5" />
                   </Link>
@@ -238,7 +261,7 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {/* Presence avatars */}
                 {onlineIds.length > 0 && (
                   <div
@@ -257,7 +280,7 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
                         <span
                           key={id}
                           title={`${m.display_name} (online)`}
-                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface text-[10px] font-bold ${initialsColor(
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface text-sm font-bold ${initialsColor(
                             m.display_name
                           )}`}
                         >
@@ -285,8 +308,8 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
                     aria-label={`Invite code ${inviteCode}. Open invite options`}
                   >
                     <span className="flex flex-col items-start leading-tight">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-primary/80">Invite code</span>
-                      <span className="font-mono text-xs font-bold text-primary tabular-nums">
+                      <span className="text-sm font-semibold uppercase tracking-wide text-primary/80">Invite code</span>
+                      <span className="font-mono text-sm font-bold text-primary tabular-nums">
                         {inviteCode}
                       </span>
                     </span>
@@ -305,7 +328,7 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label="Trip menu">
+                    <Button variant="ghost" size="icon" className="shrink-0" aria-label="Trip menu">
                       <MoreVertical className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -387,7 +410,7 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
                         toast.error(friendlyError(err));
                       }
                     }}
-                    className="font-semibold text-primary hover:underline cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center rounded-md px-1 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer"
                   >
                     Reopen
                   </button>
@@ -451,7 +474,7 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
             <Link
               href={`/trips/${tripId}/summary`}
               onClick={() => setCloseOpen(false)}
-              className="font-semibold text-primary hover:underline"
+              className="inline-flex min-h-[44px] items-center rounded-md font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               Preview the summary first
             </Link>
