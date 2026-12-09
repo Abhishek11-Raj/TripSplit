@@ -44,13 +44,18 @@ export function formatMinorPlain(n: Minor, currency: string): string {
   return sign + digits.slice(0, -d) + '.' + digits.slice(-d);
 }
 
-/** Display only. The division here is the one place a float appears, and it is never stored. */
+/**
+ * Display only. The division here is the one place a float appears, and it is never stored.
+ * Indian digit grouping is used for every currency, whole amounts hide trailing ".00",
+ * and amounts with fraction units always show the currency's full decimal precision.
+ */
 export function formatMinor(n: Minor, currency: string, opts: { sign?: boolean; locale?: string } = {}): string {
   const d = decimalsOf(currency);
+  const hasFraction = d > 0 && Math.abs(n) % 10 ** d !== 0;
   const text = new Intl.NumberFormat(opts.locale ?? 'en-IN', {
     style: 'currency',
-    currency,
-    minimumFractionDigits: d,
+    currency: currency.toUpperCase(),
+    minimumFractionDigits: hasFraction ? d : 0,
     maximumFractionDigits: d,
   }).format(Math.abs(n) / 10 ** d);
   if (n < 0) return '−' + text;

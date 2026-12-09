@@ -133,22 +133,30 @@ function SortableStopCard({
   const roleLabel = index === 0 ? 'START' : index === total - 1 ? 'DESTINATION' : `Stop ${index}`;
   const refIso = stop.arrive_at ?? stop.depart_at;
   const dNum = refIso ? dayNumber(tripDate(refIso, tripTz), tripStart) : null;
-  const stayText = formatStay(stop.stay_minutes);
+  const derivedStay =
+    stop.stay_minutes ??
+    (stop.arrive_at && stop.depart_at
+      ? Math.max(0, Math.round((Date.parse(stop.depart_at) - Date.parse(stop.arrive_at)) / 60000))
+      : null);
+  const stayText = formatStay(derivedStay);
+  const arrivalText = stop.arrive_at ? `Arrive ${formatDateTime(stop.arrive_at, tripTz)}` : null;
+  const departureText = stop.depart_at ? `Leave ${formatDateTime(stop.depart_at, tripTz)}` : null;
+  const timesText = [arrivalText, departureText].filter(Boolean).join(' · ');
   const canDelete = total > 2;
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className={`rounded-xl border border-border bg-surface p-3.5 shadow-xs ${isDragging ? 'opacity-70 ring-2 ring-primary' : ''}`}
+      className={`rounded-xl border border-border bg-surface p-3 shadow-xs ${isDragging ? 'opacity-70 ring-2 ring-primary' : ''}`}
     >
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-1.5">
         {!readOnly && (
           <button
             type="button"
             aria-label={`Reorder ${stop.name}`}
             style={{ touchAction: 'none' }}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60 cursor-grab active:cursor-grabbing"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-grab active:cursor-grabbing"
             {...attributes}
             {...listeners}
           >
@@ -163,22 +171,27 @@ function SortableStopCard({
             {dNum !== null && dNum >= 1 && <Badge variant="outline">Day {dNum}</Badge>}
           </div>
 
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-            {stop.arrive_at && <span>Arr {formatDateTime(stop.arrive_at, tripTz)}</span>}
-            {stop.depart_at && <span>Dep {formatDateTime(stop.depart_at, tripTz)}</span>}
-            {stayText && <span className="font-medium text-foreground">{stayText}</span>}
-          </div>
+          {(timesText || stayText) && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              {timesText && <span className="tabular-nums">{timesText}</span>}
+              {stayText && (
+                <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-sm font-semibold text-foreground">
+                  Stay · {stayText}
+                </span>
+              )}
+            </div>
+          )}
 
-          {stop.notes && <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">{stop.notes}</p>}
+          {stop.notes && <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{stop.notes}</p>}
 
           {warnings.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {warnings.map((w) => (
                 <span
                   key={w}
-                  className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-0.5 text-[11px] font-medium text-foreground border border-orange-200"
+                  className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-0.5 text-sm font-medium text-foreground border border-orange-200"
                 >
-                  <AlertTriangle className="h-3 w-3 text-accent" />
+                  <AlertTriangle className="h-3.5 w-3.5 text-accent" />
                   {w}
                 </span>
               ))}
@@ -190,9 +203,9 @@ function SortableStopCard({
               type="button"
               onClick={onFindOnMap}
               disabled={geocoding}
-              className="mt-2 inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft disabled:opacity-60"
+              className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-1 text-sm font-semibold text-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60"
             >
-              {geocoding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
+              {geocoding ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
               {geocoding ? 'Finding…' : 'Find on map'}
             </button>
           )}
@@ -260,6 +273,8 @@ export default function RoutePage() {
     [sorted]
   );
 
+  const stopsMissingLocation = sorted.length - mapStops.length;
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
@@ -325,7 +340,7 @@ export default function RoutePage() {
             role="tab"
             aria-selected={view === 'list'}
             onClick={() => setView('list')}
-            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
               view === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -337,7 +352,7 @@ export default function RoutePage() {
             role="tab"
             aria-selected={view === 'map'}
             onClick={() => setView('map')}
-            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
               view === 'map' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -345,23 +360,23 @@ export default function RoutePage() {
             Map
           </button>
         </div>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {mapStops.length} of {sorted.length} on map
+        <span className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
+          {stopsMissingLocation > 0
+            ? `${stopsMissingLocation} ${stopsMissingLocation === 1 ? 'stop needs' : 'stops need'} a location`
+            : 'All stops on map'}
         </span>
       </div>
 
       {view === 'map' && (
         <div className="space-y-2">
           <RouteMapView stops={mapStops} />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Map data © OpenStreetMap contributors. Line colour shows the travel mode. Travel times and distances are
             rough estimates, not live navigation directions.
           </p>
-          {mapStops.length < sorted.length && (
-            <p className="text-xs text-muted-foreground">
-              {sorted.length - mapStops.length} stop{sorted.length - mapStops.length === 1 ? '' : 's'} without
-              coordinates {sorted.length - mapStops.length === 1 ? 'is' : 'are'} skipped. Switch to List and use
-              &ldquo;Find on map&rdquo;.
+          {stopsMissingLocation > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {stopsMissingLocation} {stopsMissingLocation === 1 ? 'stop is' : 'stops are'} hidden until {stopsMissingLocation === 1 ? 'it has' : 'they have'} a location. Switch to List and use &ldquo;Find on map&rdquo; for each stop.
             </p>
           )}
         </div>
@@ -414,7 +429,7 @@ export default function RoutePage() {
                         type="button"
                         disabled={readOnly}
                         onClick={() => setModeTarget({ stop, nextStop: next })}
-                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+                        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                           modeMeta
                             ? 'border border-border bg-surface text-foreground hover:bg-muted/50'
                             : 'bg-accent text-accent-foreground hover:opacity-90'
@@ -433,7 +448,7 @@ export default function RoutePage() {
                             setAfterId(stop.id);
                             setStopSheetOpen(true);
                           }}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-primary hover:bg-primary-soft cursor-pointer"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           Add stop here
@@ -441,14 +456,14 @@ export default function RoutePage() {
                       )}
 
                       {legEstimate && (
-                        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                        <span className="text-sm font-medium text-muted-foreground tabular-nums">
                           ≈ {formatEstimateTime(legEstimate.minutes)} · {legEstimate.km} km (estimate)
                         </span>
                       )}
                     </div>
 
                     {sorted.length === 2 && idx === 0 && !readOnly && (
-                      <p className="pl-4 text-xs text-muted-foreground">
+                      <p className="pl-4 text-sm text-muted-foreground">
                         Add stops in between, like Jaipur or Pushkar.
                       </p>
                     )}

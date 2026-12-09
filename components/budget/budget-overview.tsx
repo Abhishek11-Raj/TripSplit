@@ -73,11 +73,11 @@ export function BudgetOverview({
   }
 
   return (
-    <section id="budgets" className="space-y-3 rounded-xl border border-border bg-surface p-4">
+    <section id="budgets" className="scroll-mt-40 space-y-3 rounded-xl border border-border bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-foreground">Budget vs actual</h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {isAdmin ? 'Set a limit per category; actuals update as expenses arrive.' : 'Category limits set by the admin.'}
           </p>
         </div>
@@ -128,7 +128,7 @@ export function BudgetOverview({
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-foreground">{meta.label}</p>
-                      <p className="text-xs text-muted-foreground tabular-nums">
+                      <p className="text-sm text-muted-foreground tabular-nums">
                         {formatMinor(row.actualMinor, trip.currency)}
                         {hasBudget && <> of {formatMinor(row.budgetMinor!, trip.currency)}</>}
                       </p>
@@ -138,34 +138,45 @@ export function BudgetOverview({
                   <div className="flex shrink-0 items-center gap-0.5">
                     <div className="text-right">
                       {row.status === 'over' ? (
-                        <p className="inline-flex items-center gap-1 text-xs font-semibold text-negative">
-                          <AlertTriangle className="h-3.5 w-3.5" />
+                        <p className="inline-flex items-center gap-1 text-sm font-semibold text-negative">
+                          <AlertTriangle className="h-4 w-4" />
                           {formatMinor(row.overBudgetMinor, trip.currency)} over
                         </p>
-                      ) : !hasBudget ? (
-                        <p className="text-xs text-muted-foreground">No budget</p>
-                      ) : (
+                      ) : hasBudget ? (
                         <>
-                          <p className="inline-flex items-center gap-1 text-xs font-semibold text-foreground">
-                            {row.status === 'near' && <AlertTriangle className="h-3.5 w-3.5 text-accent" />}
+                          <p className="inline-flex items-center gap-1 text-sm font-semibold text-foreground">
+                            {row.status === 'near' && <AlertTriangle className="h-4 w-4 text-accent" />}
                             {pct}% used
                           </p>
-                          <p className="text-[11px] text-muted-foreground tabular-nums">
+                          <p className="text-sm text-muted-foreground tabular-nums">
                             {formatMinor(row.remainingMinor!, trip.currency)} left
                           </p>
                         </>
+                      ) : canEdit ? null : (
+                        <p className="text-sm text-muted-foreground">No budget</p>
                       )}
                     </div>
 
-                    {canEdit && !isEditing && (
+                    {canEdit && !isEditing && hasBudget && (
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-9 w-9"
                         aria-label={`Edit ${meta.label} budget`}
                         onClick={() => startEdit(row.category, row.budgetMinor)}
                       >
                         <Pencil className="h-4 w-4" />
+                      </Button>
+                    )}
+
+                    {canEdit && !isEditing && !hasBudget && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-primary"
+                        aria-label={`Set ${meta.label} budget`}
+                        onClick={() => startEdit(row.category, row.budgetMinor)}
+                      >
+                        Set budget
                       </Button>
                     )}
                   </div>
@@ -219,7 +230,7 @@ export function BudgetOverview({
       )}
 
       {isAdmin && isClosed && (
-        <p className="text-xs text-muted-foreground">This trip is closed. Reopen it to edit budgets.</p>
+        <p className="text-sm text-muted-foreground">This trip is closed. Reopen it to edit budgets.</p>
       )}
     </section>
   );

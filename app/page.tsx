@@ -92,7 +92,7 @@ export default function HomePage() {
             </Button>
           </div>
           {codeError && (
-            <p id="join-code-error" className="text-xs text-negative">
+            <p id="join-code-error" className="text-sm text-negative">
               {codeError}
             </p>
           )}
@@ -146,7 +146,7 @@ export default function HomePage() {
               <Link
                 key={trip.id}
                 href={`/trips/${trip.id}/route`}
-                className="block rounded-xl border border-border bg-surface p-4 transition-colors hover:border-primary/40"
+                className="block rounded-xl border border-border bg-surface p-4 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -154,7 +154,7 @@ export default function HomePage() {
                     <p className="mt-0.5 truncate text-sm text-muted-foreground">
                       {trip.origin} → {trip.destination}
                     </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {formatShortDate(trip.start_date)} – {formatShortDate(trip.end_date)} · {trip.currency}
                     </p>
                   </div>
@@ -175,7 +175,7 @@ export default function HomePage() {
                       </span>
                     ))}
                     {trip.members.length > 6 && (
-                      <span className="text-xs font-medium text-muted-foreground">
+                      <span className="text-sm font-medium text-muted-foreground">
                         +{trip.members.length - 6}
                       </span>
                     )}

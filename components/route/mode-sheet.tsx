@@ -44,7 +44,7 @@ export function ModeSheet({ open, onOpenChange, currentMode, fromName, toName, o
                   onSelect(m.id);
                   onOpenChange(false);
                 }}
-                className={`flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-xl border p-3 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-xl border p-3 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                   active
                     ? 'border-primary bg-primary-soft text-primary'
                     : 'border-border bg-surface text-foreground hover:bg-muted/50'

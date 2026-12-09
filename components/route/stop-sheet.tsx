@@ -212,7 +212,7 @@ export function StopSheet({ open, onOpenChange, tripId, timezone, afterId, editi
             </div>
 
             {warning && (
-              <p className="flex items-center gap-1.5 rounded-lg bg-orange-50 px-3 py-2 text-xs font-medium text-foreground border border-orange-200">
+              <p className="flex items-center gap-1.5 rounded-lg bg-orange-50 px-3 py-2 text-sm font-medium text-foreground border border-orange-200">
                 <AlertTriangle className="h-4 w-4 text-accent shrink-0" />
                 {warning}
               </p>
@@ -245,7 +245,7 @@ export function StopSheet({ open, onOpenChange, tripId, timezone, afterId, editi
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor="stop-notes">Notes</Label>
-                <span className="text-xs text-muted-foreground tabular-nums">{notes.length}/1000</span>
+                <span className="text-sm text-muted-foreground tabular-nums">{notes.length}/1000</span>
               </div>
               <textarea
                 id="stop-notes"

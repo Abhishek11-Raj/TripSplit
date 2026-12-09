@@ -103,7 +103,7 @@ export default function NewTripPage() {
             maxLength={80}
             aria-describedby={errors.name ? 'err-name' : undefined}
           />
-          {errors.name && <p id="err-name" className="text-xs text-negative">{errors.name}</p>}
+          {errors.name && <p id="err-name" className="text-sm text-negative">{errors.name}</p>}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -117,7 +117,7 @@ export default function NewTripPage() {
               maxLength={100}
               aria-describedby={errors.origin ? 'err-origin' : undefined}
             />
-            {errors.origin && <p id="err-origin" className="text-xs text-negative">{errors.origin}</p>}
+            {errors.origin && <p id="err-origin" className="text-sm text-negative">{errors.origin}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="trip-dest">To</Label>
@@ -129,7 +129,7 @@ export default function NewTripPage() {
               maxLength={100}
               aria-describedby={errors.destination ? 'err-dest' : undefined}
             />
-            {errors.destination && <p id="err-dest" className="text-xs text-negative">{errors.destination}</p>}
+            {errors.destination && <p id="err-dest" className="text-sm text-negative">{errors.destination}</p>}
           </div>
         </div>
 
@@ -143,7 +143,7 @@ export default function NewTripPage() {
               onChange={(e) => setStartDate(e.target.value)}
               aria-describedby={errors.startDate ? 'err-start' : undefined}
             />
-            {errors.startDate && <p id="err-start" className="text-xs text-negative">{errors.startDate}</p>}
+            {errors.startDate && <p id="err-start" className="text-sm text-negative">{errors.startDate}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="trip-end">End date</Label>
@@ -154,7 +154,7 @@ export default function NewTripPage() {
               onChange={(e) => setEndDate(e.target.value)}
               aria-describedby={errors.endDate ? 'err-end' : undefined}
             />
-            {errors.endDate && <p id="err-end" className="text-xs text-negative">{errors.endDate}</p>}
+            {errors.endDate && <p id="err-end" className="text-sm text-negative">{errors.endDate}</p>}
           </div>
         </div>
 
@@ -184,7 +184,7 @@ export default function NewTripPage() {
             maxLength={40}
             aria-describedby={errors.displayName ? 'err-displayName' : undefined}
           />
-          {errors.displayName && <p id="err-displayName" className="text-xs text-negative">{errors.displayName}</p>}
+          {errors.displayName && <p id="err-displayName" className="text-sm text-negative">{errors.displayName}</p>}
         </div>
 
         <Button type="submit" className="w-full" disabled={pending}>

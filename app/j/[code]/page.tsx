@@ -131,12 +131,12 @@ export default function JoinTripPage() {
       {!isLoading && !isError && preview && !preview.already_member && preview.status === 'open' && (
         <form onSubmit={handleJoin} className="space-y-5 rounded-xl border border-border bg-surface p-6 shadow-xs">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">You&apos;re invited</p>
+            <p className="text-sm font-semibold uppercase tracking-wider text-primary">You&apos;re invited</p>
             <h1 className="mt-1 text-xl font-bold text-foreground">{preview.name}</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {preview.origin} → {preview.destination}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               {formatShortDate(preview.start_date)} – {formatShortDate(preview.end_date)} · {preview.member_count}{' '}
               {preview.member_count === 1 ? 'person' : 'people'}
             </p>
@@ -199,7 +199,7 @@ export default function JoinTripPage() {
                 aria-describedby={nameError ? 'join-name-error' : undefined}
               />
               {nameError && (
-                <p id="join-name-error" className="text-xs text-negative">
+                <p id="join-name-error" className="text-sm text-negative">
                   {nameError}
                 </p>
               )}

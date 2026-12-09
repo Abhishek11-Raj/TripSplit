@@ -58,7 +58,7 @@ export function ExpenseDetailSheet({
           </div>
 
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
               Split ({expense.split_type})
             </h3>
             <div className="divide-y divide-border rounded-xl border border-border bg-surface">
@@ -82,7 +82,7 @@ export function ExpenseDetailSheet({
             </div>
           )}
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Added {formatDateTime(expense.created_at, trip.timezone)}
           </p>
 

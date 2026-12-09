@@ -24,7 +24,8 @@ describe('money', () => {
     expect(parseAmount('500', 'JPY')).toBe(500);
   });
   it('formats with sign', () => {
-    expect(formatMinor(-170000, 'INR')).toContain('1,700.00');
+    expect(formatMinor(-170000, 'INR')).toContain('1,700');
+    expect(formatMinor(-170000, 'INR')).not.toContain('.00');
     expect(formatMinor(490000, 'INR', { sign: true }).startsWith('+')).toBe(true);
   });
 });

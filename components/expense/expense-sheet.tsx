@@ -379,7 +379,7 @@ export function ExpenseSheet({
                     key={c}
                     type="button"
                     onClick={() => setForm((f) => ({ ...f, category: c }))}
-                    className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer ${
                       active ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-muted/80'
                     }`}
                   >
@@ -392,7 +392,7 @@ export function ExpenseSheet({
 
             {/* Paid by */}
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Paid by</Label>
+              <Label className="text-sm text-muted-foreground">Paid by</Label>
               <div className="flex flex-wrap gap-1.5">
                 {members.map((m) => {
                   const active = form.paidBy === m.id;
@@ -401,7 +401,7 @@ export function ExpenseSheet({
                       key={m.id}
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, paidBy: m.id }))}
-                      className={`min-h-[36px] rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[44px] rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer ${
                         active ? 'bg-primary text-primary-foreground' : 'bg-primary-soft text-primary'
                       }`}
                     >
@@ -415,18 +415,18 @@ export function ExpenseSheet({
             {/* Split among */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label className="text-xs text-muted-foreground">Split among</Label>
-                <div className="flex gap-2 text-xs font-semibold text-primary">
+                <Label className="text-sm text-muted-foreground">Split among</Label>
+                <div className="flex gap-2 text-sm font-semibold text-primary">
                   <button
                     type="button"
-                    className="cursor-pointer hover:underline"
+                    className="min-h-[44px] cursor-pointer px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     onClick={() => setForm((f) => ({ ...f, selected: [...derived.eligible] }))}
                   >
                     All
                   </button>
                   <button
                     type="button"
-                    className="cursor-pointer hover:underline"
+                    className="min-h-[44px] cursor-pointer px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     onClick={() => setForm((f) => ({ ...f, selected: [], overrides: [] }))}
                   >
                     None
@@ -445,7 +445,7 @@ export function ExpenseSheet({
                       key={m.id}
                       type="button"
                       onClick={() => handleToggleMember(m)}
-                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer ${
                         isSelected
                           ? 'bg-primary text-primary-foreground'
                           : !elig
@@ -462,7 +462,7 @@ export function ExpenseSheet({
               </div>
 
               {perPersonApprox && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {derived.people.length} {derived.people.length === 1 ? 'person' : 'people'} · ≈ {perPersonApprox} each
                 </p>
               )}
@@ -470,7 +470,7 @@ export function ExpenseSheet({
 
             {/* Date */}
             <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="exp-date" className="text-xs text-muted-foreground shrink-0">
+              <Label htmlFor="exp-date" className="text-sm text-muted-foreground shrink-0">
                 {form.isFixed ? 'Applies to' : 'Date'} · {dayLabel}
               </Label>
               <Input
@@ -478,7 +478,7 @@ export function ExpenseSheet({
                 type="date"
                 value={form.date}
                 onChange={(e) => handleDateChange(e.target.value)}
-                className="w-auto min-h-[38px] text-sm"
+                className="w-auto min-h-[44px] text-sm"
               />
             </div>
 
@@ -496,11 +496,11 @@ export function ExpenseSheet({
             {form.splitType === 'exact' && derived.people.length > 0 && (
               <div className="space-y-2 rounded-xl border border-border bg-background p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground">Exact shares</span>
+                  <span className="text-sm font-semibold text-muted-foreground">Exact shares</span>
                   <button
                     type="button"
                     onClick={handleShareRestEqually}
-                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                    className="min-h-[44px] text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer"
                   >
                     Share the rest equally
                   </button>
@@ -517,14 +517,14 @@ export function ExpenseSheet({
                           setForm((f) => ({ ...f, exactText: { ...f.exactText, [id]: e.target.value } }))
                         }
                         placeholder="0"
-                        className="w-28 min-h-[36px] text-right text-sm tabular-nums"
+                        className="w-28 min-h-[44px] text-right text-sm tabular-nums"
                       />
                     </div>
                   );
                 })}
                 {derived.amount && derived.remaining !== 0 && (
                   <p
-                    className={`flex items-center gap-1 text-xs font-medium ${
+                    className={`flex items-center gap-1 text-sm font-medium ${
                       derived.remaining < 0 ? 'text-negative' : 'text-muted-foreground'
                     }`}
                   >
@@ -542,7 +542,7 @@ export function ExpenseSheet({
               <button
                 type="button"
                 onClick={() => setShowMore((s) => !s)}
-                className="flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                className="flex min-h-[44px] items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer"
               >
                 {showMore ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                 More options
@@ -550,7 +550,7 @@ export function ExpenseSheet({
               {showMore && (
                 <div className="mt-3 space-y-3 rounded-xl border border-border bg-background p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="exp-fixed" className="text-xs">
+                    <Label htmlFor="exp-fixed" className="text-sm">
                       Pre-booked or fixed cost (hotel, tickets, rental)
                     </Label>
                     <Switch
@@ -560,7 +560,7 @@ export function ExpenseSheet({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="exp-notes" className="text-xs text-muted-foreground">
+                    <Label htmlFor="exp-notes" className="text-sm text-muted-foreground">
                       Notes
                     </Label>
                     <Input
@@ -576,7 +576,7 @@ export function ExpenseSheet({
             </div>
 
             {!derived.valid && derived.message && (
-              <p className="text-center text-xs font-medium text-negative">{derived.message}</p>
+              <p className="text-center text-sm font-medium text-negative">{derived.message}</p>
             )}
 
             <Button type="submit" className="w-full" disabled={!derived.valid || updateMut.isPending}>

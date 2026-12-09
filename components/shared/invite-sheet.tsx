@@ -82,7 +82,7 @@ export function InviteSheet({ open, onOpenChange, tripId, tripName, joinCode, is
 
         <div className="space-y-4">
           <div className="rounded-xl border border-border bg-background p-4 text-center">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Join code</p>
+            <p className="text-sm font-medium uppercase tracking-wider text-muted-foreground">Invite code</p>
             <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-primary tabular-nums">
               {formattedCode}
             </p>
@@ -116,7 +116,7 @@ export function InviteSheet({ open, onOpenChange, tripId, tripName, joinCode, is
                 <RefreshCw className={`h-4 w-4 ${rotating ? 'animate-spin' : ''}`} />
                 Generate new code
               </Button>
-              <p className="mt-1 text-center text-xs text-muted-foreground">
+              <p className="mt-1 text-center text-sm text-muted-foreground">
                 The old link and code will stop working immediately.
               </p>
             </div>

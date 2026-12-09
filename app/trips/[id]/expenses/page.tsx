@@ -11,9 +11,35 @@ import { ExpenseSheet } from '@/components/expense/expense-sheet';
 import { ExpenseDetailSheet } from '@/components/expense/expense-detail-sheet';
 import { CATEGORIES, CATEGORY_META } from '@/lib/categories';
 import { buildSpendingPace, dayNumber, formatMinor, tripDate, type Category } from '@/lib/finance';
+import { expensePerspective } from '@/lib/expense-status';
 import { formatDayHeader } from '@/lib/format';
 import { friendlyError } from '@/lib/api/errors';
 import type { ExpenseRow } from '@/lib/api/expenses';
+
+function FilterPill({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`min-h-[44px] shrink-0 rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer ${
+        active
+          ? 'bg-primary text-primary-foreground'
+          : 'border border-border bg-surface text-foreground hover:bg-muted/60'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export default function ExpensesPage() {
   const { trip, members, me, isAdmin, isActive, isClosed } = useTripContext();
@@ -90,6 +116,16 @@ export default function ExpensesPage() {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-lg font-bold text-foreground">Expenses</h1>
+        {isActive && !isClosed && (
+          <Button className="hidden md:inline-flex" onClick={openNew}>
+            <Plus className="h-4 w-4" />
+            Add expense
+          </Button>
+        )}
+      </div>
+
       {/* Filters */}
       <div className="space-y-2.5">
         <div className="relative">
@@ -103,44 +139,37 @@ export default function ExpensesPage() {
           />
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => setMineOnly((v) => !v)}
-            className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer ${
-              mineOnly ? 'bg-primary text-primary-foreground' : 'border border-border bg-surface text-foreground'
-            }`}
+        <div className="space-y-2">
+          <div role="group" aria-label="Show expenses for" className="flex flex-wrap gap-1.5">
+            <FilterPill active={mineOnly} onClick={() => setMineOnly(true)}>
+              Mine
+            </FilterPill>
+            <FilterPill active={!mineOnly} onClick={() => setMineOnly(false)}>
+              All
+            </FilterPill>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Filter by category"
+            className="flex flex-wrap gap-1.5 border-t border-border/70 pt-2"
           >
-            Mine
-          </button>
-          <button
-            type="button"
-            onClick={() => setCatFilter('all')}
-            className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer ${
-              catFilter === 'all' ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
-            }`}
-          >
-            All
-          </button>
-          {CATEGORIES.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setCatFilter(c)}
-              className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                catFilter === c ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
-              }`}
-            >
-              {CATEGORY_META[c].label}
-            </button>
-          ))}
+            <FilterPill active={catFilter === 'all'} onClick={() => setCatFilter('all')}>
+              All categories
+            </FilterPill>
+            {CATEGORIES.map((c) => (
+              <FilterPill key={c} active={catFilter === c} onClick={() => setCatFilter(c)}>
+                {CATEGORY_META[c].label}
+              </FilterPill>
+            ))}
+          </div>
         </div>
       </div>
 
       {!isLoading && !isError && pace && (
         <div className="rounded-xl border border-border bg-surface px-3.5 py-3 shadow-xs">
           <p className="text-sm font-semibold text-foreground">{paceLabel}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+          <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
             {formatMinor(pace.totalMinor, trip.currency)} recorded
           </p>
         </div>
@@ -190,7 +219,7 @@ export default function ExpensesPage() {
           const prefix = dNum < 1 ? 'Before the trip' : `Day ${dNum}`;
           return (
             <section key={g.date} className="space-y-2">
-              <div className="flex items-center justify-between px-1 text-xs font-semibold text-muted-foreground">
+              <div className="flex items-center justify-between px-1 text-sm font-semibold text-muted-foreground">
                 <span>
                   {prefix} · {formatDayHeader(g.date)}
                 </span>
@@ -202,15 +231,34 @@ export default function ExpensesPage() {
                   const meta = CATEGORY_META[e.category];
                   const Icon = meta.icon;
                   const payerName = memberMap.get(e.paid_by) ?? 'Someone';
-                  const myShare = me ? e.splits.find((s) => s.member_id === me.id)?.amount_minor ?? 0 : 0;
                   const hasOverride = e.splits.some((s) => s.override);
+                  const perspective = expensePerspective({
+                    amountMinor: e.amount_minor,
+                    paidBy: e.paid_by,
+                    myMemberId: me?.id,
+                    splits: e.splits,
+                  });
+                  const perspectiveText =
+                    perspective.kind === 'paid'
+                      ? `You get back ${formatMinor(perspective.getBackMinor, trip.currency)}`
+                      : perspective.kind === 'your-expense'
+                      ? 'Your expense'
+                      : perspective.kind === 'owe'
+                      ? `You owe ${formatMinor(perspective.shareMinor, trip.currency)}`
+                      : 'Not included';
+                  const perspectiveClass =
+                    perspective.kind === 'paid'
+                      ? 'text-positive'
+                      : perspective.kind === 'owe'
+                      ? 'text-negative'
+                      : 'text-muted-foreground';
 
                   return (
                     <button
                       key={e.id}
                       type="button"
                       onClick={() => setDetail(e)}
-                      className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-muted/40 cursor-pointer"
+                      className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset cursor-pointer"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${meta.bg}`}>
@@ -222,7 +270,7 @@ export default function ExpensesPage() {
                             {e.is_fixed && <Badge variant="secondary">Pre-booked</Badge>}
                             {hasOverride && <Badge variant="outline">Added by admin</Badge>}
                           </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
+                          <p className="mt-0.5 text-sm text-muted-foreground">
                             {payerName} paid · split {e.splits.length} {e.splits.length === 1 ? 'way' : 'ways'}
                           </p>
                         </div>
@@ -232,8 +280,8 @@ export default function ExpensesPage() {
                         <p className="text-sm font-bold text-foreground tabular-nums">
                           {formatMinor(e.amount_minor, trip.currency)}
                         </p>
-                        <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                          {myShare > 0 ? `Your share −${formatMinor(myShare, trip.currency)}` : 'Not in this split'}
+                        <p className={`mt-0.5 text-sm font-semibold tabular-nums ${perspectiveClass}`}>
+                          {perspectiveText}
                         </p>
                       </div>
                     </button>
@@ -251,7 +299,7 @@ export default function ExpensesPage() {
           type="button"
           onClick={openNew}
           aria-label="Add expense"
-          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-lg transition-transform hover:scale-105 active:scale-95 md:bottom-6 md:right-6 cursor-pointer"
+          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-lg transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:hidden cursor-pointer"
         >
           <Plus className="h-6 w-6" />
         </button>

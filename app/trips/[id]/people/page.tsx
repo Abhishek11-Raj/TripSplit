@@ -179,7 +179,7 @@ export default function PeoplePage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           People are only charged for expenses dated while they are part of the trip.
         </p>
         {!isClosed && (
@@ -245,7 +245,7 @@ export default function PeoplePage() {
                     {m.role === 'admin' && <Badge variant="default">Admin</Badge>}
                     {isGuest && <Badge variant="outline">Guest</Badge>}
                   </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className="mt-0.5 text-sm text-muted-foreground">
                     {isLeft && m.left_at
                       ? `Left ${formatDateTime(m.left_at, trip.timezone)}`
                       : `Joined ${formatDateTime(m.joined_at, trip.timezone)}`}
