@@ -10,9 +10,13 @@ import { allowAiRequest, resetAiRateLimit } from '@/lib/server/ai-rate-limit';
 
 const GUIDE: StopGuide = {
   summary: 'A relaxed beach town.',
+  whyVisit: 'Quiet beaches and Portuguese-era lanes.',
   bestTime: 'November to February',
+  recommendedDuration: 'Half a day to two days',
   places: [{ name: 'Candolim Beach', why: 'Calm stretch of sand' }],
+  activities: [{ name: 'Sunset walk', why: 'Best at golden hour' }],
   food: [{ name: 'Goan fish thali', why: 'Local and filling' }],
+  history: 'A former Portuguese fishing village.',
   tips: ['Book shacks in advance'],
 };
 
@@ -48,6 +52,28 @@ describe('StopGuideSchema bounds', () => {
     ).toBe(false);
     expect(StopGuideSchema.safeParse({ ...GUIDE, tips: ['a', 'b', 'c', 'd', 'e'] }).success).toBe(false);
     expect(StopGuideSchema.safeParse({ ...GUIDE, summary: '' }).success).toBe(false);
+  });
+
+  it('rejects oversized optional sections', () => {
+    expect(StopGuideSchema.safeParse({ ...GUIDE, whyVisit: 'x'.repeat(401) }).success).toBe(false);
+    expect(StopGuideSchema.safeParse({ ...GUIDE, history: 'x'.repeat(401) }).success).toBe(false);
+    expect(StopGuideSchema.safeParse({ ...GUIDE, recommendedDuration: 'x'.repeat(121) }).success).toBe(false);
+    expect(
+      StopGuideSchema.safeParse({
+        ...GUIDE,
+        activities: Array.from({ length: 7 }, (_, i) => ({ name: `A${i}`, why: 'w' })),
+      }).success
+    ).toBe(false);
+  });
+
+  it('still accepts pre-E4-A cached guides without the new sections', () => {
+    const legacy = {
+      summary: 'Old cached summary.',
+      places: [{ name: 'Beach', why: 'Sand' }],
+      food: [{ name: 'Thali', why: 'Local' }],
+      tips: ['Go early'],
+    };
+    expect(validCachedGuide(legacy, 'Goa', 'Goa')).toMatchObject({ summary: 'Old cached summary.' });
   });
 
   it('cache is only valid for the stop name it was generated for', () => {

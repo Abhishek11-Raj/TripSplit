@@ -222,10 +222,11 @@ function SortableStopCard({
             <button
               type="button"
               onClick={onGuide}
+              aria-label={`AI Travel Guide for ${stop.name}`}
               className="mt-1 inline-flex max-w-full min-h-[44px] items-center gap-1.5 rounded-md px-1 text-sm font-semibold text-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <Sparkles className="h-4 w-4 shrink-0" />
-              <span className="truncate">Ideas for {stop.name}</span>
+              <span className="truncate">AI Travel Guide</span>
             </button>
           )}
         </div>

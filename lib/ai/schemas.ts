@@ -9,10 +9,16 @@ const GuideItem = z.object({
 
 export const StopGuideSchema = z.object({
   summary: z.string().trim().min(1).max(400),
+  whyVisit: z.string().trim().min(1).max(400).optional(),
   bestTime: z.string().trim().min(1).max(200).optional(),
+  recommendedDuration: z.string().trim().min(1).max(120).optional(),
   places: z.array(GuideItem).max(6),
+  activities: z.array(GuideItem).max(6).optional(),
   food: z.array(GuideItem).max(6),
+  history: z.string().trim().min(1).max(400).optional(),
   tips: z.array(z.string().trim().min(1).max(160)).max(4),
+  /** Provider model that generated this guide (stored metadata, server-set). */
+  model: z.string().trim().min(1).max(80).optional(),
 });
 
 export type StopGuide = z.infer<typeof StopGuideSchema>;
@@ -33,6 +39,8 @@ export type ExpenseDraftExtraction = z.infer<typeof ExpenseDraftSchema>;
 
 export const StopGuideRequestSchema = z.object({
   stopId: z.string().uuid(),
+  /** Explicit regeneration always bypasses the cached guide. */
+  regenerate: z.boolean().optional(),
 });
 
 export const ExpenseDraftRequestSchema = z.object({

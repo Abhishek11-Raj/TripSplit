@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { anon, hasSupabaseEnv } from './helpers/supabase';
-import { POST as stopGuidePOST } from '@/app/api/ai/stop-guide/route';
+import { GET as stopGuideGET, POST as stopGuidePOST } from '@/app/api/ai/stop-guide/route';
 import { POST as expenseDraftPOST } from '@/app/api/ai/expense-draft/route';
 
 // Vitest only forwards NEXT_PUBLIC_* vars from .env.local; the route handlers
@@ -30,15 +30,21 @@ const AUDIT_PREFIX = 'E4 security audit';
 
 const GUIDE = {
   summary: 'A relaxed beach town.',
+  whyVisit: 'Quiet beaches and Portuguese-era lanes.',
   bestTime: 'November to February',
+  recommendedDuration: 'Half a day to two days',
   places: [{ name: 'Candolim Beach', why: 'Calm stretch of sand' }],
+  activities: [{ name: 'Sunset walk', why: 'Best at golden hour' }],
   food: [{ name: 'Goan fish thali', why: 'Local and filling' }],
+  history: 'A former Portuguese fishing village.',
   tips: ['Book shacks in advance'],
 };
 
-function geminiGuideResponse(): Response {
+const GUIDE_V2 = { ...GUIDE, summary: 'An updated relaxed beach town.' };
+
+function geminiGuideResponse(guide: unknown = GUIDE): Response {
   return new Response(
-    JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(GUIDE) }] } }] }),
+    JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(guide) }] } }] }),
     { status: 200, headers: { 'Content-Type': 'application/json' } }
   );
 }
@@ -60,6 +66,7 @@ suite('AI routes with mocked Gemini (live Supabase auth/RLS)', () => {
   let bobId = '';
 
   let geminiCalls = 0;
+  let lastGeminiBody: unknown = null;
   let geminiResponder: () => Response | Promise<Response> = () => geminiGuideResponse();
   const realFetch = globalThis.fetch;
 
@@ -68,7 +75,7 @@ suite('AI routes with mocked Gemini (live Supabase auth/RLS)', () => {
     return data.session!.access_token;
   }
 
-  function postGuide(stopId: string, token?: string): Promise<Response> {
+  function postGuide(stopId: string, token?: string, regenerate = false): Promise<Response> {
     return stopGuidePOST(
       new Request('http://localhost/api/ai/stop-guide', {
         method: 'POST',
@@ -76,7 +83,15 @@ suite('AI routes with mocked Gemini (live Supabase auth/RLS)', () => {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ stopId }),
+        body: JSON.stringify({ stopId, regenerate: regenerate || undefined }),
+      })
+    );
+  }
+
+  function getGuide(stopId: string, token?: string): Promise<Response> {
+    return stopGuideGET(
+      new Request(`http://localhost/api/ai/stop-guide?stopId=${encodeURIComponent(stopId)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
     );
   }
@@ -94,9 +109,17 @@ suite('AI routes with mocked Gemini (live Supabase auth/RLS)', () => {
     );
   }
 
-  async function createStop(name: string, position: string, client: Client = alice, trip = tripId) {
+  async function createStop(
+    name: string,
+    position: string,
+    client: Client = alice,
+    trip = tripId,
+    extra: Record<string, unknown> = {}
+  ) {
     const id = crypto.randomUUID();
-    const { error } = await client.from('stops').insert({ id, trip_id: trip, name, position } as never);
+    const { error } = await client
+      .from('stops')
+      .insert({ id, trip_id: trip, name, position, ...extra } as never);
     expect(error).toBeNull();
     return id;
   }
@@ -112,6 +135,11 @@ suite('AI routes with mocked Gemini (live Supabase auth/RLS)', () => {
       const url = typeof input === 'string' ? input : (input as { url?: string })?.url ?? String(input);
       if (url.includes('generativelanguage.googleapis.com')) {
         geminiCalls += 1;
+        try {
+          lastGeminiBody = JSON.parse(String((init as { body?: string })?.body ?? ''));
+        } catch {
+          lastGeminiBody = null;
+        }
         return geminiResponder();
       }
       return realFetch(input as never, init as never);
@@ -184,6 +212,80 @@ suite('AI routes with mocked Gemini (live Supabase auth/RLS)', () => {
 
     const stored = (await alice.from('stops').select('ai_guide_for').eq('id', stopId).single()).data!;
     expect(stored.ai_guide_for).toBe('New Name Beach');
+  });
+
+  it('GET retrieves a saved guide without calling Gemini', async () => {
+    geminiResponder = () => geminiGuideResponse();
+    geminiCalls = 0;
+    const stopId = await createStop('Retrieved Bay', 'a6V');
+
+    const before = await getGuide(stopId, await tokenOf(alice));
+    expect(before.status).toBe(404);
+    expect((await before.json()).error).toBe('not_generated');
+    expect(geminiCalls).toBe(0);
+
+    expect((await postGuide(stopId, await tokenOf(alice))).status).toBe(200);
+    expect(geminiCalls).toBe(1);
+
+    const got = await getGuide(stopId, await tokenOf(bob));
+    expect(got.status).toBe(200);
+    const body = await got.json();
+    expect(body.cached).toBe(true);
+    expect(body.guide.summary).toBe(GUIDE.summary);
+    expect(body.guide.whyVisit).toBe(GUIDE.whyVisit);
+    expect(body.guide.history).toBe(GUIDE.history);
+    expect(geminiCalls).toBe(1);
+  });
+
+  it('explicit regeneration bypasses cache, sends stop/trip context, and updates storage', async () => {
+    geminiResponder = () => geminiGuideResponse();
+    geminiCalls = 0;
+    const stopId = await createStop('Context Cove', 'a7V', alice, tripId, {
+      notes: 'Quiet cove good for sunset',
+      lat: 15.518,
+      lng: 73.762,
+    });
+
+    expect((await postGuide(stopId, await tokenOf(alice))).status).toBe(200);
+    const sentText = (
+      lastGeminiBody as { contents: { parts: { text: string }[] }[] }
+    ).contents[0].parts[0].text;
+    const sent = JSON.parse(sentText) as {
+      place: string;
+      notes: string | null;
+      coordinates: { lat: number; lng: number } | null;
+      trip: { name: string; from: string } | null;
+    };
+    expect(sent.place).toBe('Context Cove');
+    expect(sent.notes).toContain('Quiet cove');
+    expect(sent.coordinates).toEqual({ lat: 15.518, lng: 73.762 });
+    expect(sent.trip?.name).toContain(AUDIT_PREFIX);
+    expect(sent.trip?.from).toBe('A');
+
+    geminiResponder = () => geminiGuideResponse(GUIDE_V2);
+    const regen = await postGuide(stopId, await tokenOf(alice), true);
+    expect(regen.status).toBe(200);
+    const regenBody = await regen.json();
+    expect(regenBody.cached).toBe(false);
+    expect(regenBody.guide.summary).toBe(GUIDE_V2.summary);
+    expect(typeof regenBody.guide.model).toBe('string');
+    expect(geminiCalls).toBe(2);
+
+    const stored = (await alice.from('stops').select('ai_guide').eq('id', stopId).single()).data!;
+    expect((stored.ai_guide as { summary: string }).summary).toBe(GUIDE_V2.summary);
+
+    const cachedAgain = await postGuide(stopId, await tokenOf(alice));
+    expect(cachedAgain.status).toBe(200);
+    expect((await cachedAgain.json()).guide.summary).toBe(GUIDE_V2.summary);
+    expect(geminiCalls).toBe(2);
+  });
+
+  it('GET and POST validate stop IDs and authorization', async () => {
+    const stopId = await createStop('Guarded Bay', 'a8V');
+    expect((await getGuide('not-a-uuid', await tokenOf(alice))).status).toBe(400);
+    expect((await getGuide(stopId)).status).toBe(401);
+    expect((await getGuide(stopId, await tokenOf(stranger))).status).toBe(404);
+    expect((await postGuide('not-a-uuid', await tokenOf(alice))).status).toBe(400);
   });
 
   it('stranger cannot request a guide for another trip (404, no Gemini call)', async () => {
