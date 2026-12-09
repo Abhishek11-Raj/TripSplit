@@ -240,6 +240,12 @@ function SortableStopCard({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+              {showGuide && (
+                <DropdownMenuItem onClick={onGuide}>
+                  <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+                  AI Travel Guide
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem disabled={index === 0} onClick={onMoveUp}>
                 Move up
               </DropdownMenuItem>
